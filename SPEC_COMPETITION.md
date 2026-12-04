@@ -1,7 +1,12 @@
 # SPEC_COMPETITION.md: Player-vs-Player Competition with ELO Ratings
 
-Version: 0.1 (draft) · Date: 2026-12-04 · Status: for review before any code is written
-Companion to: `SPEC.md` (trainer marketplace). This document only adds to SPEC.md. It does not change it.
+Version: 0.2 (draft) · Date: 2026-12-04 · Status: for review before any code is written
+Companion to: `SPEC.md` (trainer marketplace). This document only adds to SPEC.md.
+
+**Changes in 0.2:**
+- SPEC.md 0.2 now uses the same 6 sports as this document, so conflict C1 is resolved.
+- All trainer sessions are face to face, so trainer suggestions no longer fall back to online trainers.
+- Section 10 now has an easy V1 build plan.
 
 Labels used in this document:
 - **[DEFAULT]**: a recommended default I chose. Confirm it or change it.
@@ -29,7 +34,7 @@ The competition section is **completely free**. It has no fees now, and nothing 
 
 | # | Topic | SPEC.md says | Competition needs | Proposed change |
 |---|---|---|---|---|
-| C1 | **Fotbal** | 9 marketplace sports, no fotbal | Fotbal 1v1 is a competition sport | **[DECIDED]** Add fotbal as the 10th marketplace sport, so it gets trainers, suggestions and trainer applications. *Not yet edited in SPEC.md.* |
+| C1 | **Sport list** | 0.1 had 9 marketplace sports and no fotbal | The 6 competition sports | **[DECIDED, applied in SPEC.md 0.2]** Both documents use the same 6 sports: fotbal 1v1, tennis, padel, basketball 1v1, table tennis and billiard. Athletics, chess, badminton and golf were removed from the marketplace. |
 | C2 | **Basketball** | "basketball 1v1" | "basketball" | **[DEFAULT]** Treat them as the same sport record (basketball 1v1). No change, unless you meant 3v3 or 5v5. |
 | C3 | **One role per account** | A user is an athlete **or** a trainer, not both | A player who reaches the rating threshold applies to become a trainer *from the same account* | Allow one account to have both an AthleteProfile and a TrainerProfile. `User.role` becomes flags: `is_athlete`, `is_trainer`, `is_admin`. |
 | C4 | **Minors** | All users aged 14–17 need parental consent. Under-14s are blocked. | The brief said "consent in special cases" | **[DECIDED]** Keep the SPEC.md rule. Two additions here: the consent text must also cover competition, which means a new policy version, and the parent confirms each in-person match (see section 7). |
@@ -251,7 +256,7 @@ The marketplace matching rules from SPEC.md section 3 are reused, with these inp
   - below 1150: Beginner,
   - 1150–1499: Amateur,
   - 1500 or above: Semi-pro.
-- **Location:** same town, then same county, then online.
+- **Location:** same town, then same county, then neighbouring counties. All sessions are face to face, so there is no online fallback.
 - **Approval:** approved and active trainers only.
 - **Youth players:** only trainers approved for minors (`youth_approved`).
 
@@ -301,7 +306,7 @@ The page shows **3 trainers** with a link to see more. **[DEFAULT]** Placement i
    - youth certificates if the player wants to coach minors,
    - re-approval rules.
 5. The admin decides whether the person can **coach**. A high rating only makes them eligible to apply. A rejection does not affect the player's competition account.
-6. **[DEFAULT]** An approved trainer's public profile can show "Rating competiție: [sport] 1620" as information. It does not count as a qualification.
+6. **[DEFAULT]** An approved trainer's public profile can show "Rating competiție: [sport] 1620" as information. It does not count as a qualification, and it is shown apart from the "Premii sportive" (Sports awards) section, which holds only awards verified against a proof (SPEC.md J1).
 7. If the player's rating later drops below the threshold, the approved trainer profile is **not** affected.
 
 ---
@@ -452,7 +457,7 @@ These rules come on top of SPEC.md section 8.
 |---|---|
 | **User** | The single `role` field is replaced by `is_athlete`, `is_trainer` and `is_admin` (conflict C3). |
 | **AthleteProfile** | Add `display_name`, `competition_slug`, `competition_visibility` (`public`, `members`, `hidden`), `suggestions_enabled` (bool), `competition_joined_at`. |
-| **Sport** | Add `marketplace_enabled`, `competition_enabled`, `allows_draws`, `score_format` (`goals`, `sets`, `points`, `games`, `frames`), `is_contact_sport`. Add fotbal (conflict C1). |
+| **Sport** | Add `competition_enabled`, `allows_draws`, `score_format` (`goals`, `sets`, `points`, `games`, `frames`), `is_contact_sport`. The 6 sports are already the same in both documents (conflict C1). |
 | **ParentalConsent** | Add `scope` (`marketplace`, `competition`) and `policy_version` for each scope. |
 | **Report** | Add `match_id` (optional) and `priority`. |
 | **TrainerProfile** | Add `source` (`direct`, `competition`) and `eligibility_snapshot` (JSON). |
@@ -492,7 +497,35 @@ These rules come on top of SPEC.md section 8.
 
 ## 10. Build order and open questions
 
-### Prerequisites from SPEC.md
+### V1: easy first version (build this first)
+
+V1 shows the core loop: join, challenge, play face to face, report, see the new rating on a leaderboard, and get trainer suggestions after a loss. Each milestone is about a day of work or less for one person.
+
+**Prerequisites:** SPEC.md V1-0, V1-1 and V1-5 are done (setup, tables and login, public trainer search).
+
+**Deliberately simple in V1 [DEFAULT]:**
+- **Adults only (18+)**, like SPEC.md V1. The youth pool comes in CP8.
+- **No scheduled jobs.** There is no auto-confirm or expiry. Unanswered challenges and unreported matches simply stay open, and the admin can void them.
+- **One proposed slot per challenge**, with accept or decline only. Counter-offers come later.
+- **All matches are rated.** Friendly matches come later.
+- **No strikes, no anti-cheat flags and no trainer route through competition yet.** One simple rule stays from the start: at most 3 rated matches between the same two players per sport per 30 days.
+- **Provisional players are shown on the leaderboard** with a "provizoriu" (provisional) badge, because there will be few players at first.
+- **One account has one role**, as in SPEC.md (conflict C3 waits until the trainer route is built).
+
+| # | Milestone | Done when you can… |
+|---|---|---|
+| CV1-0 | **Tables:** PlayerRating, Match, MatchReport and RatingChange, plus `competition_enabled`, `allows_draws` and `score_format` on Sport | …see the new tables in Supabase, with all 6 sports marked for competition. |
+| CV1-1 | **ELO engine:** pure functions for the expected score, K = 40 provisional / 20 established / 10 against a provisional opponent, rounding, the floor of 100 and the same-pair limit, with unit tests and no UI | …run tests that match the examples in section 2. |
+| CV1-2 | **Join and player profile:** "Intră în clasament" per sport creates a rating of 1200. `/jucatori/[slug]` shows the rating, provisional badge, wins, losses and draws, and the last 10 matches. | …join tennis and see 1200 (provisional) on your profile. |
+| CV1-3 | **Find an opponent and challenge:** a list filtered by sport, county and rating range. The challenge form has one slot, a venue with the "Locul este public" tick box and a short note. The opponent accepts or declines. No contact details are ever shown. | …schedule a match between two test adults. |
+| CV1-4 | **Results and ratings:** both players report won, lost or draw. If the reports agree, the match is confirmed and both ratings update in one transaction, with a RatingChange row and a "1200 → 1220 (+20)" notice. If they disagree, the match goes to a simple admin list with "A won", "B won" or "Void". | …play a match on paper, report it from both sides and see the correct new ratings. |
+| CV1-5 | **Leaderboard:** `/competitie/[sport]` with National and County tabs. | …see two test players ranked correctly after a match. |
+| CV1-6 | **Trainer suggestions after a loss:** on the match page, after a confirmed loss, show 3 approved trainers for the same sport, using the rating-to-level mapping and the same town, then county. Add a "Nu acum" (Not now) button. Suggestions reuse the SPEC.md V1-5 search query. | …lose a match and see 3 suitable trainers. |
+| CV1-7 | **Demo polish:** a seed script with about 20 demo players and matches across the 6 sports, the "Cum funcționează ratingul ELO" page, a "Raportează" (Report) link that saves a Report row, and a mobile check | …demo the whole loop on a phone in under 3 minutes. |
+
+### After V1 (full version)
+
+#### Prerequisites from SPEC.md
 These SPEC.md milestones must be done first:
 - M0–M2: setup, database and auth,
 - M4: admin approval,
@@ -500,13 +533,13 @@ These SPEC.md milestones must be done first:
 - M6: matching, for suggestions,
 - M8: minors.
 
-The SPEC.md changes C1, C3, C4 and C7 must also be approved and applied first.
+The SPEC.md changes C3, C4 and C7 must also be approved and applied first. C1 is already applied.
 
-### Milestones
+#### Milestones
 
 | # | Milestone | Done when you can… |
 |---|---|---|
-| CP0 | **Apply the approved SPEC.md changes:** fotbal, role flags, consent scope, sport fields | …create one account with both athlete and trainer flags. Fotbal appears in the sport list. |
+| CP0 | **Apply the approved SPEC.md changes:** role flags, consent scope, sport fields | …create one account with both athlete and trainer flags. |
 | CP1 | **ELO engine:** pure functions for the expected score, K-factor selection, rating floor and same-pair limit, with unit tests and no UI | …run tests for all the examples in section 2, including provisional, halved K, draws and no-show. |
 | CP2 | **Joining competition and player profiles:** PlayerRating, competition settings and the profile page | …join tennis, see the 1200 provisional rating and switch privacy between Public, Members and Hidden. |
 | CP3 | **Find an opponent and challenges:** filters, challenge form, accept, counter-offer, decline, cancel, expiry, limits, emails | …schedule a match between two test adults without any contact details being shown. |
@@ -529,6 +562,6 @@ The SPEC.md changes C1, C3, C4 and C7 must also be approved and applied first.
 6. **Q6, starting ratings:** should players with official rankings, such as federation-ranked tennis players, start higher than 1200? Default: no, everyone starts at 1200.
 7. **Q7, open challenges:** v1 only has direct challenges. Do you want posts like "Caut adversar sâmbătă la Iași" (Looking for an opponent on Saturday in Iași) later?
 8. **Q8, parent confirmation for every match:** this is my default for youth safety. Is it too heavy? An alternative is confirmation only for each *new* opponent.
-9. **Q9, competition for sports that are only in the marketplace:** chess, golf, badminton and athletics. Chess is well suited to ELO. Should any of them join competition later?
+9. **Q9, more sports later:** both documents now share the same 6 sports. Any sport added later must be added to both documents at the same time.
 10. **Q10, insurance and legal review:** who will draft the Competition Rules and risk clause, and is any partner insurance planned?
-11. **Q11, approving SPEC.md changes:** C1, C3, C4 and C7 in section 0 are waiting for your approval before SPEC.md is edited.
+11. **Q11, approving SPEC.md changes:** C1 is applied in SPEC.md 0.2. C3, C4 and C7 in section 0 are still waiting for your approval.
