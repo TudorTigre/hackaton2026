@@ -12,7 +12,7 @@ Labels used in this document:
 - **[DEFAULT]**: a recommended default I chose. Confirm it or change it.
 - **[DECIDED]**: something you confirmed when I asked.
 - **[VERIFY]**: a legal or factual point that a Romanian lawyer or an official source should confirm.
-- **[CONFLICT]**: something that disagrees with SPEC.md. Each one is listed in section 0, and SPEC.md has **not** been edited.
+- **[CONFLICT]**: something that disagrees with SPEC.md. Each one is listed in section 0. Only the approved ones (C1) have been applied in SPEC.md.
 
 ---
 

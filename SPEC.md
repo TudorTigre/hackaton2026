@@ -135,9 +135,10 @@ Payments, online coaching, chat or messaging threads, video calls, reviews or ra
 8. If no consent is given within 7 days, the account and its data are deleted automatically. **[ASSUMPTION]**
 
 ### J5: Admin daily work
-1. The admin logs in and opens the dashboard, which shows counts of pending trainers, youth certificates waiting for review, and open reports.
+1. The admin logs in and opens the dashboard, which shows counts of pending trainers, pending sports awards, youth certificates waiting for review, and open reports.
 2. The admin opens a pending trainer, views the profile and documents, and approves, requests changes, rejects, or grants Youth approval.
-3. The admin opens Reports: views a report, then suspends the user or dismisses the report, with a note.
+3. The admin opens the award queue, compares each award with its proof, and marks it Verified or Rejected (with a reason).
+4. The admin opens Reports: views a report, then suspends the user or dismisses the report, with a note.
 
 ### Matching rules (questionnaire), kept deliberately simple
 - **Hard filters:**
