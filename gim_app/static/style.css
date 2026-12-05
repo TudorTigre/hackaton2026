@@ -366,3 +366,15 @@ body.welcome h1{font-size:clamp(64px,14vw,120px);line-height:.95;font-weight:800
 body.welcome footer{text-align:center;padding:18px;font-size:13px;color:var(--mu)}body.welcome footer a{color:var(--mu)}
 span.slot.full{text-decoration:none;opacity:.45;background:transparent;border:1.5px solid var(--ln)}
 p a,.hint a,footer a,td a,li a:not([class]){color:var(--tr)}
+/* poza de profil */
+.av.pic,.cav.pic,.ini.pic{padding:0;overflow:hidden;background:var(--sf)}
+.av.pic img,.cav.pic img,.ini.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.av.big{width:96px;height:96px;font-size:32px;border-radius:24px;flex:none}
+.picf{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.picf>div:last-child{flex:1;min-width:220px}
+/* confirmarea emailului */
+.vbanner{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:#FFF4D6;color:#5C4300;border:1px solid #E8CF8A;font-size:14px}
+.vbanner a{font-weight:700;color:inherit}
+.okb{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--ac);color:var(--on-ac);font-size:12px;font-weight:700}
+.mailc{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px;display:grid;gap:8px}
+.mailc small{color:var(--mu)}.mailc p{margin:0}.mailc .btn{justify-self:start}

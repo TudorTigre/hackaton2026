@@ -2,7 +2,21 @@
 {% block body %}
 <main class="page"><div class="wrap" style="max-width:720px">
  <h1>{{ me_user.name }}</h1>
- <p class="lead">Cont de {{ ROLES[me_user.role]|lower }} · {{ me_user.email }}</p>
+ <p class="lead">Cont de {{ ROLES[me_user.role]|lower }} · {{ me_user.email }}{% if me_user.email_ok %} <span class="okb">email confirmat</span>{% else %} · <a href="{{ url_for('verify_email') }}">confirmă emailul</a>{% endif %}</p>
+ {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+ <div class="box" id="poza" style="margin-bottom:16px">
+  <h2>Poza de profil</h2>
+  <p>{% if me_user.role == 'specialist' %}Apare pe profilul tău public, în căutări, la programare și în Inbox. Profilurile cu poză sunt alese mai des.{% else %}Apare în meniul de sus și în Inbox, la specialiștii cu care vorbești.{% endif %}</p>
+  {% if err and 'Poza' in err or err and 'poză' in err %}<div class="flash err">{{ err }}</div>{% endif %}
+  <form class="picf" method="post" action="{{ url_for('upload_avatar') }}" enctype="multipart/form-data">{{ csrf_field() }}
+   {{ av(initials(me_user.name), avatar_url(me_user), 'av big') }}
+   <div><input class="inp" type="file" name="poza" accept="image/jpeg,image/png,image/webp" aria-label="Alege o poză" required>
+    <p class="hint" style="margin:6px 0 0">JPEG, PNG sau WebP, cel mult 4 MB. O tăiem pătrat și o micșorăm; ștergem automat metadatele (inclusiv locația).</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" type="submit">Salvează poza</button>
+    </div></div>
+  </form>
+  {% if me_user.avatar_v %}<form method="post" action="{{ url_for('upload_avatar') }}" style="margin-top:10px">{{ csrf_field() }}<input type="hidden" name="sterge" value="1"><button class="btn gh" type="submit">Șterge poza</button></form>{% endif %}
+ </div>
  <div class="box" style="display:grid;gap:10px">
   {% if me_user.role == 'user' %}
   <a class="chip" href="{{ url_for('my_bookings') }}">Programările mele</a><a class="chip" href="{{ url_for('inbox_list') }}">Inbox</a><a class="chip" href="{{ url_for('start') }}">Refă Survey-ul</a>
@@ -17,7 +31,7 @@
  <div class="box danger" id="sterge" style="margin-top:16px">
   <h2>Șterge-mi contul și datele</h2>
   <p>Ștergem definitiv contul tău și tot ce ține de el: {% if me_user.role == 'specialist' %}profilul public, programul, documentele, programările primite, conversațiile și recenziile{% else %}programările, recenziile, conversațiile, notificările și discuțiile cu asistentul{% endif %}. Acțiunea nu poate fi anulată.</p>
-  {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+  {% if err and 'Parola' in err %}<div class="flash err">{{ err }}</div>{% endif %}
   <form method="post" action="{{ url_for('delete_account') }}" class="authf" style="max-width:360px">{{ csrf_field() }}
    <label class="lb2" for="delpw">Confirmă cu parola</label><input class="inp" id="delpw" name="password" type="password" autocomplete="current-password" required>
    <button class="btn red" type="submit">Șterge definitiv contul</button>

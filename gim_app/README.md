@@ -52,6 +52,8 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Statusul ședinței**: după ora ședinței, specialistul o marchează „Ținută” sau „Nu s-a prezentat”; doar după o ședință ținută atletul poate lăsa o recenzie (1–5 stele), care schimbă nota din căutare.
 - **Ședință de test** (panoul de admin): creează o ședință de ieri între un atlet și un specialist, ca fluxul ținută → recenzie să poată fi arătat pe loc la prezentare.
 - **GDPR minim**: pagini de Termeni și Confidențialitate, bife la înregistrare (16+, termeni, acord pentru datele de sănătate la atleți, cu data salvată), butonul „Șterge-mi contul și datele” (cu parola).
+- **Poză de profil** pentru toți (Contul meu; specialiștii și din Panou): JPEG/PNG/WebP de cel mult 4 MB, tăiată pătrat la 320 px și resalvată ca JPEG, fără metadate (EXIF, GPS). Apare în căutare, pe profil, la programare, în meniu și în Inbox.
+- **Confirmarea emailului (demo)**: conturile noi primesc un link de confirmare; până îl deschid nu pot face programări, plăti, scrie mesaje sau trimite documente. Prototipul nu trimite emailuri reale: linkul apare pe ecran („emailul” afișat) și în Vercel → Logs (`[GIM email demo]`). Conturile mai vechi sunt considerate confirmate.
 - **Panoul specialistului**: încărcare documente (se salvează doar numele), program săptămânal salvat, numărul de sloturi calculat.
 - **Asistentul GIM**: înțelege text liber (Naive Bayes), tolerează greșeli de scriere, caută pe o rază de 35 km; dacă nu găsește nimic în zonă, spune doar că nu există.
 - **Pagina `/tehnic`**: cifrele live ale algoritmilor (acuratețe, timp de căutare, cache), pentru prezentare.
