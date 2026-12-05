@@ -64,7 +64,9 @@ Teste: `python -m pytest -q tests`.
 
 ## Conturi demo (doar pe calculator)
 
-Conturile demo și cei 540 de specialiști fictivi (cu diplome și recenzii inventate) sunt **opriți implicit** și nu pornesc niciodată pe Vercel: pe site apar doar oameni reali. Dacă în baza de date au rămas conturi demo, aplicația le șterge la pornire.
+Pe site (Vercel) apar, pe lângă specialiștii reali, **180 de profiluri demonstrative** („boți”): câte 2 pentru fiecare tip de specialist, în orașe diferite, marcate peste tot cu „Profil demonstrativ” (persoană, diplome și recenzii fictive; nu răspund la mesaje). Se opresc cu `GIM_BOTS=0` în Environment Variables.
+
+Conturile demo (mai jos) și toți cei 540 de specialiști fictivi pornesc doar pe calculator și nu pornesc niciodată pe Vercel. Dacă în baza de date au rămas conturi demo, aplicația le șterge la pornire.
 Pentru o prezentare pe calculator, în PowerShell:
 
 ```powershell
@@ -89,6 +91,7 @@ $env:GIM_DEMO = "1"; python app.py
    | `GIM_SECRET_KEY` | text lung aleatoriu: `python -c "import secrets; print(secrets.token_hex(32))"` |
    | `GEMINI_API_KEY` | opțional: cheia de pe aistudio.google.com → „Get API key”. Pornește „Spune-ne într-o propoziție” cu Gemini; fără ea, propoziția e înțeleasă de analiza locală |
    | `GEMINI_MODEL` | opțional: modelul Gemini (implicit `gemini-flash-latest`) |
+   | `GIM_BOTS` | opțional: `0` ascunde cele 180 de profiluri demonstrative de pe site |
 
 4. La prima pornire aplicația creează singură tabelele în Supabase, cu Row-Level Security activat (API-ul public Supabase nu le poate citi).
 5. **Contul de admin:** fă-ți un cont normal pe site, apoi în Supabase → SQL Editor rulează:
