@@ -182,7 +182,7 @@ Verificarea „ora e liberă?” urmată de „salvez programarea” are o probl
 
 - **Magic bytes.** Primii octeți ai unui fișier spun ce tip este cu adevărat: `%PDF-` pentru PDF, `\x89PNG` pentru PNG, `\xFF\xD8\xFF` pentru JPEG. Un program redenumit `diploma.pdf` e respins, oricare ar fi extensia.
 - **Amprenta SHA-256.** E un „număr de identitate” de 64 de caractere, calculat din conținutul fișierului. Același fișier dă mereu aceeași amprentă, iar o singură literă schimbată dă una complet diferită. Dacă aceeași diplomă e încărcată de **două conturi diferite**, a doua e marcată automat „Semnalat: același fișier există pe alt cont”. E un semn clar de fraudă, prins fără ca un om să compare documentele.
-- **Limită de 10 MB** pe fișier, impusă de server.
+- **Limită de 4 MB** pe cerere, impusă de server (Vercel refuză oricum cererile mai mari de ~4,5 MB).
 
 ## 10. Survey-ul de potrivire: analiză multi-criteriu
 

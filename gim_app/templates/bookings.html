@@ -4,10 +4,27 @@
  <h1>Programările mele</h1>
  <p class="lead">Toate rezervările tale, confirmate automat. Specialistul primește notificarea în programul lui de lucru, nu după ore.</p>
  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
- {% for b, s, w in items %}
- <div class="bk"><div class="dt"><span>{{ w.short }}</span><b>{{ w.num }}</b><span>{{ w.mon }} · {{ w.hour }}:00</span></div>
-  <div><h3>{{ s.name }}</h3><p>{{ s.role }} · {{ s.city }}</p><p>{{ b.service }} · {{ b.price }} lei, plătit direct specialistului</p><span class="ok">✓ Confirmată automat</span></div>
-  <form method="post" action="{{ url_for('cancel', bid=b.id) }}">{{ csrf_field() }}<button class="btn gh" type="submit">Anulează</button></form></div>
+ {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+ {% for b, s, w, past in items %}
+ {% if past and (loop.first or not loop.previtem[3]) %}<h2 class="bkh">Ședințe trecute</h2>{% endif %}
+ <div class="bk{{ ' past' if past }}" id="p{{ b.id }}"><div class="dt"><span>{{ w.short }}</span><b>{{ w.num }}</b><span>{{ w.mon }} · {{ w.hour }}:00</span></div>
+  <div><h3>{{ s.name }}</h3><p>{{ s.role }} · {{ s.city }}</p><p>{{ b.service }} · {{ b.price }} lei, plătit direct specialistului</p>
+   {% if b.status == 'tinuta' %}<span class="ok">✓ Ședință ținută</span>
+   {% elif b.status == 'neprezentare' %}<span class="stx no">✕ Neprezentare</span>
+   {% elif past %}<span class="stx">Așteaptă confirmarea specialistului</span>
+   {% else %}<span class="ok">✓ Confirmată automat</span>{% endif %}
+   {% if b.status == 'tinuta' %}
+    {% if b.id in reviewed %}<p class="rvd">Recenzia ta: <span style="color:#f5a300">{{ '★' * reviewed[b.id] }}</span></p>
+    {% else %}
+    <form class="msgbox rvf" method="post" action="{{ url_for('review', bid=b.id) }}">{{ csrf_field() }}
+     <label for="st{{ b.id }}">Cum a fost ședința?</label>
+     <select id="st{{ b.id }}" name="stele" required><option value="">Alege nota</option>{% for n in [5, 4, 3, 2, 1] %}<option value="{{ n }}">{{ '★' * n }} · {{ n }} {{ 'stea' if n == 1 else 'stele' }}</option>{% endfor %}</select>
+     <textarea name="text" maxlength="1000" placeholder="Ce ți-a plăcut? Ce ar putea face mai bine? (opțional)"></textarea>
+     <button class="btn" type="submit">Trimite recenzia</button></form>
+    {% endif %}
+   {% endif %}
+  </div>
+  {% if b.status == 'programata' and not past %}<form method="post" action="{{ url_for('cancel', bid=b.id) }}">{{ csrf_field() }}<button class="btn gh" type="submit">Anulează</button></form>{% endif %}</div>
  {% else %}
  <div class="empty"><b>Nu ai încă programări.</b><br>Caută un trainer sau terapeut și alege o oră liberă.<br><br><a class="btn" href="{{ url_for('home') }}">Caută acum</a></div>
  {% endfor %}

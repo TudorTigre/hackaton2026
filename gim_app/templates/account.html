@@ -14,5 +14,14 @@
   <a class="chip" href="{{ url_for('notifications') }}">Notificări</a>
   <form method="post" action="{{ url_for('logout') }}">{{ csrf_field() }}<button class="btn gh" type="submit">Ieși din cont</button></form>
  </div>
+ <div class="box danger" id="sterge" style="margin-top:16px">
+  <h2>Șterge-mi contul și datele</h2>
+  <p>Ștergem definitiv contul tău și tot ce ține de el: {% if me_user.role == 'specialist' %}profilul public, programul, documentele, programările primite, conversațiile și recenziile{% else %}programările, recenziile, conversațiile, notificările și discuțiile cu asistentul{% endif %}. Acțiunea nu poate fi anulată.</p>
+  {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+  <form method="post" action="{{ url_for('delete_account') }}" class="authf" style="max-width:360px">{{ csrf_field() }}
+   <label class="lb2" for="delpw">Confirmă cu parola</label><input class="inp" id="delpw" name="password" type="password" autocomplete="current-password" required>
+   <button class="btn red" type="submit">Șterge definitiv contul</button>
+  </form>
+ </div>
 </div></main>
 {% endblock %}

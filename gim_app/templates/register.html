@@ -15,6 +15,11 @@
    <label class="lb2" for="name">Nume complet</label><input class="inp" id="name" name="name" autocomplete="name" value="{{ f.get('name', '') }}" required>
    <label class="lb2" for="email">Email</label><input class="inp" id="email" name="email" type="email" autocomplete="email" value="{{ f.get('email', '') }}" required>
    <label class="lb2" for="password">Parolă (minim 8 caractere)</label><input class="inp" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+   <div class="cons">
+    <label><input type="checkbox" name="varsta" value="1"{{ ' checked' if f.get('varsta') }} required><span>Am cel puțin 16 ani.</span></label>
+    <label><input type="checkbox" name="termeni" value="1"{{ ' checked' if f.get('termeni') }} required><span>Accept <a href="{{ url_for('terms') }}" target="_blank">Termenii</a> și am citit <a href="{{ url_for('privacy') }}" target="_blank">Politica de confidențialitate</a>.</span></label>
+    {% if role == 'user' %}<label><input type="checkbox" name="sanatate" value="1"{{ ' checked' if f.get('sanatate') }} required><span>Sunt de acord ca GIM să folosească informațiile despre sănătatea mea pe care le dau în Survey și în asistent (dureri, accidentări) doar ca să-mi recomande specialiști. Îmi pot retrage acordul oricând, ștergându-mi contul.</span></label>{% endif %}
+   </div>
    <button class="btn" type="submit">Creează contul</button>
   </form>
   <p class="hint" style="font-size:15px">Ai deja cont? <a href="{{ url_for('login') }}">Intră în cont</a></p>

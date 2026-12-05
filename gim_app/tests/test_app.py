@@ -13,6 +13,7 @@ from data import BY_ID, SPECIALISTS
 from search_engine import INDEX
 from textutil import damerau
 
+AGREE = {"varsta": "1", "termeni": "1", "sanatate": "1"}       # bifele de la înregistrare
 app.config["CSRF_DISABLED"] = True          # testele de flux nu se ocupă de token; CSRF are testul lui
 
 
@@ -156,9 +157,9 @@ def test_pages_and_booking():
 def test_auth():
     c = app.test_client()
     assert c.post("/login", data={"email": "atlet@gim.ro", "password": "gresit"}).status_code == 401
-    r = c.post("/cont-nou?rol=user", data={"name": "Ion Pop", "email": "ion@test.ro", "password": "parolabuna1"})
+    r = c.post("/cont-nou?rol=user", data={"name": "Ion Pop", "email": "ion@test.ro", "password": "parolabuna1", **AGREE})
     assert r.status_code == 302
-    assert c.post("/cont-nou?rol=user", data={"name": "Ion Pop", "email": "ION@test.ro", "password": "parolabuna1"}
+    assert c.post("/cont-nou?rol=user", data={"name": "Ion Pop", "email": "ION@test.ro", "password": "parolabuna1", **AGREE}
                   ).status_code == 200                                  # email duplicat (indiferent de majuscule)
     u = accounts.authenticate("ion@test.ro", "parolabuna1")
     assert u and u["role"] == "user" and u["pw_hash"].startswith("scrypt")   # parola nu e salvată în clar
@@ -168,7 +169,7 @@ def test_auth():
     assert a.get("/admin").status_code == 200
     a.post(f"/admin/utilizatori/{u['id']}", data={"activ": "0"})          # admin suspendă contul
     assert c.get("/programari").status_code == 302                        # sesiunea suspendată e închisă
-    assert c.post("/login", data={"email": "ion@test.ro", "password": "parolabuna1"}).status_code == 401
+    assert c.post("/login", data={"email": "ion@test.ro", "password": "parolabuna1", **AGREE}).status_code == 401
 
 
 def test_inbox_and_notifications():
@@ -185,7 +186,7 @@ def test_inbox_and_notifications():
     assert "Da, sigur!" in athlete.get(f"/inbox/{cid}").get_data(as_text=True)
     assert "ți-a răspuns" in athlete.get("/notificari").get_data(as_text=True)
     other = app.test_client()
-    other.post("/cont-nou?rol=user", data={"name": "Alt Atlet", "email": "alt@test.ro", "password": "parolabuna1"})
+    other.post("/cont-nou?rol=user", data={"name": "Alt Atlet", "email": "alt@test.ro", "password": "parolabuna1", **AGREE})
     assert other.get(f"/inbox/{cid}").status_code == 404                  # conversația altcuiva nu se vede
     demo = next(s for s in SPECIALISTS if s.demo)
     r = athlete.post(f"/specialist/{demo.id}/mesaj", data={"body": "Salut"})
@@ -245,7 +246,7 @@ def test_survey_scores_are_realistic():
 def test_registration_and_match():
     c = app.test_client()
     assert c.post("/cont-nou?rol=specialist", data={"name": "Ana Testescu", "email": "ana@test.ro",
-                                                    "password": "parolabuna1"}).status_code == 302
+                                                    "password": "parolabuna1", **AGREE}).status_code == 302
     form = {"name": "Ana Testescu", "area": "tr:Badminton"}
     assert c.post("/specialisti/profil", data=form).status_code == 400      # sport inexistent + câmpuri lipsă
     form = {"name": "Ana Testescu", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "120",
@@ -326,6 +327,133 @@ def test_sync_between_instances():
     assert 100000 + pid not in BY_ID
     app_module.sync_shared_state()
     assert BY_ID[100000 + pid].name == "Ioana Sincron"
+
+
+def _past_booking(athlete_email, sid, days_ago=1, hour=10):
+    """O programare în trecut (formularul permite doar ore viitoare, așa că o scriem direct)."""
+    uid = accounts.authenticate(athlete_email, accounts.demo_password())["id"]
+    day = (store.today() - store.timedelta(days=days_ago)).isoformat()
+    with store.db() as con:
+        return con.execute("INSERT INTO bookings(owner,sid,day,hour,service,price,name,created) "
+                           "VALUES(?,?,?,?,?,?,?,?) RETURNING id",
+                           (f"u{uid}", sid, day, hour, "Ședință 60 min", 160, "Maria Ionescu", store.now().isoformat())).fetchone()[0]
+
+
+def test_session_status_and_reviews():
+    athlete, coach = app.test_client(), app.test_client()
+    login(athlete, "atlet@gim.ro")
+    login(coach, "antrenor@gim.ro")
+    sid = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())["spec_id"]
+    bid = _past_booking("atlet@gim.ro", sid)
+
+    # înainte de confirmare: fără recenzie, fără anulare (ședința a început deja)
+    r = athlete.post(f"/programari/{bid}/recenzie", data={"stele": "5", "text": "Super"})
+    assert "err=" in r.location and not store.reviews_for(sid)
+    assert "err=" in athlete.post(f"/programari/{bid}/anuleaza").location
+    assert store.get_booking_for_spec(sid, bid)["status"] == "programata"
+    assert "A avut loc ședința?" in coach.get("/specialisti").get_data(as_text=True)
+
+    # atletul nu poate marca singur ședința; specialistul o marchează o singură dată
+    assert athlete.post(f"/specialisti/programari/{bid}", data={"status": "tinuta"}).status_code == 403
+    assert coach.post(f"/specialisti/programari/{bid}", data={"status": "anulata"}).status_code == 302
+    assert store.get_booking_for_spec(sid, bid)["status"] == "programata"          # status necunoscut: ignorat
+    coach.post(f"/specialisti/programari/{bid}", data={"status": "tinuta"})
+    assert store.get_booking_for_spec(sid, bid)["status"] == "tinuta"
+    coach.post(f"/specialisti/programari/{bid}", data={"status": "neprezentare"})
+    assert store.get_booking_for_spec(sid, bid)["status"] == "tinuta"              # nu se mai schimbă
+    assert "Lasă o recenzie" in athlete.get("/notificari").get_data(as_text=True)
+
+    # recenzia: o singură dată, apoi apare pe profil și schimbă nota din căutare
+    assert "Trimite recenzia" in athlete.get("/programari").get_data(as_text=True)
+    r = athlete.post(f"/programari/{bid}/recenzie", data={"stele": "4", "text": "Antrenament foarte clar."})
+    assert "msg=" in r.location
+    assert "err=" in athlete.post(f"/programari/{bid}/recenzie", data={"stele": "1", "text": "x"}).location
+    assert BY_ID[sid].revs == 1 and BY_ID[sid].rate == 4.0
+    page = athlete.get(f"/specialist/{sid}").get_data(as_text=True)
+    assert "Antrenament foarte clar." in page and "ședință ținută pe GIM" in page
+
+    # o ședință viitoare nu poate fi marcată; o neprezentare nu poate primi recenzie
+    nf = store.next_free(BY_ID[sid])
+    athlete.post(f"/specialist/{sid}/programare?zi={nf['i']}&ora={nf['h']}", data={"svc": "0", "nume": "Maria Ionescu"})
+    future = [b for b in store.bookings_for_spec(sid) if b["status"] == "programata" and not store.started(b)][0]
+    coach.post(f"/specialisti/programari/{future['id']}", data={"status": "tinuta"})
+    assert store.get_booking_for_spec(sid, future["id"])["status"] == "programata"
+    bid2 = _past_booking("atlet@gim.ro", sid, days_ago=2)
+    coach.post(f"/specialisti/programari/{bid2}", data={"status": "neprezentare"})
+    assert "err=" in athlete.post(f"/programari/{bid2}/recenzie", data={"stele": "5"}).location
+    st = store.stats()
+    assert st["held"] >= 1 and st["noshow"] >= 1 and st["reviews"] >= 1
+
+
+def test_upload_limit():
+    coach = app.test_client()
+    login(coach, "antrenor@gim.ro")
+    big = io.BytesIO(b"%PDF-1.7" + b"0" * (4 * 1024 * 1024 + 10))
+    r = coach.post("/specialisti/documente", data={"doc": (big, "mare.pdf")}, content_type="multipart/form-data")
+    assert r.status_code == 302 and "4+MB" in r.location.replace("%20", "+")
+
+
+def test_registration_consent():
+    c = app.test_client()
+    base = {"name": "Dan Fara Acord", "email": "dan@test.ro", "password": "parolabuna1"}
+    r = c.post("/cont-nou?rol=user", data=base)
+    assert r.status_code == 200 and "16 ani" in r.get_data(as_text=True) and not accounts.authenticate("dan@test.ro", "parolabuna1")
+    r = c.post("/cont-nou?rol=user", data=dict(base, varsta="1", termeni="1"))              # atletul: și datele de sănătate
+    assert r.status_code == 200 and "sănătate" in r.get_data(as_text=True)
+    assert c.post("/cont-nou?rol=user", data=dict(base, **AGREE)).status_code == 302
+    u = accounts.authenticate("dan@test.ro", "parolabuna1")
+    assert u["terms_at"] and u["health_at"]
+    sp = app.test_client()
+    assert sp.post("/cont-nou?rol=specialist", data={"name": "Spec Fara Sanatate", "email": "spec@test.ro",
+                   "password": "parolabuna1", "varsta": "1", "termeni": "1"}).status_code == 302   # specialistul nu are nevoie
+    for url in ["/termeni", "/confidentialitate"]:
+        assert app.test_client().get(url).status_code == 200                                  # pagini publice
+
+
+def test_delete_account():
+    # specialist cu profil, o programare viitoare de la un atlet, o recenzie primită
+    coach, athlete = app.test_client(), app.test_client()
+    coach.post("/cont-nou?rol=specialist", data={"name": "Radu Sters", "email": "radu@test.ro", "password": "parolabuna1", **AGREE})
+    form = {"name": "Radu Sters", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "100",
+            "years": "4", "needs": ["s"], "levels": ["incepator"], "ages": ["adulti"], "style": "distractiv",
+            "places": ["sala"], "formats": ["individual"], "about": "Test."}
+    assert coach.post("/specialisti/profil", data=form).status_code == 302
+    sid = accounts.authenticate("radu@test.ro", "parolabuna1")["spec_id"]
+    athlete.post("/cont-nou?rol=user", data={"name": "Vlad Atlet", "email": "vlad@test.ro", "password": "parolabuna1", **AGREE})
+    nf = store.next_free(BY_ID[sid])
+    athlete.post(f"/specialist/{sid}/programare?zi={nf['i']}&ora={nf['h']}", data={"svc": "0", "nume": "Vlad Atlet"})
+    athlete.post(f"/specialist/{sid}/mesaj", data={"body": "Salut"})
+    assert store.bookings_for_spec(sid)
+
+    assert "err=" in coach.post("/cont/sterge", data={"password": "gresita"}).location          # parola greșită: nimic șters
+    assert accounts.authenticate("radu@test.ro", "parolabuna1")
+    r = coach.post("/cont/sterge", data={"password": "parolabuna1"})
+    assert "/login" in r.location
+    assert not accounts.authenticate("radu@test.ro", "parolabuna1") and sid not in BY_ID
+    assert not store.bookings_for_spec(sid) and not store.get_pro(f"u{sid - 100000}")
+    assert coach.get("/cont").status_code == 302                                               # sesiunea închisă
+    assert athlete.get(f"/specialist/{sid}").status_code == 404
+    page = athlete.get("/notificari").get_data(as_text=True)
+    assert "și-a închis contul" in page
+    uid = accounts.authenticate("vlad@test.ro", "parolabuna1")["id"]
+    assert athlete.post("/cont/sterge", data={"password": "parolabuna1"}).status_code == 302
+    assert not accounts.get_user(uid) and not store.my_bookings(f"u{uid}")
+
+
+def test_admin_test_booking():
+    admin, coach, athlete = app.test_client(), app.test_client(), app.test_client()
+    login(admin, "admin@gim.ro"); login(coach, "antrenor@gim.ro"); login(athlete, "atlet@gim.ro")
+    sid = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())["spec_id"]
+    assert coach.post("/admin/sedinta-test", data={"atlet": "atlet@gim.ro", "specialist": str(sid)}).status_code == 403
+    demo = next(s for s in SPECIALISTS if s.demo)
+    r = admin.post("/admin/sedinta-test", data={"atlet": "atlet@gim.ro", "specialist": str(demo.id)})
+    assert "specialist+cu+cont" in r.location.replace("%20", "+")                              # profil demo: refuzat
+    r = admin.post("/admin/sedinta-test", data={"atlet": "atlet@gim.ro", "specialist": str(sid)})
+    assert "Ședință de test creată" in admin.get(r.location.split("#")[0]).get_data(as_text=True)
+    b = [x for x in store.bookings_for_spec(sid) if x["service"] == "Ședință de test" and x["status"] == "programata"][-1]
+    assert store.started(b)
+    coach.post(f"/specialisti/programari/{b['id']}", data={"status": "tinuta"})
+    assert "msg=" in athlete.post(f"/programari/{b['id']}/recenzie", data={"stele": "5", "text": "Demo"}).location
 
 
 if __name__ == "__main__":

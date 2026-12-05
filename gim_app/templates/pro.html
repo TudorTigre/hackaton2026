@@ -48,8 +48,15 @@
   </div>
   <div class="box">
    <h2 id="programari">Programările tale</h2><p>Se fac automat în orele tale libere. Le vezi aici și primești notificare în programul tău.</p>
-   {% for b, w in upcoming %}
-   <div class="bk" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ w.short }} {{ w.num }}</span><b style="font-size:19px">{{ '%02d' % w.hour }}:00</b></div><div><h3>{{ b.name }}</h3><p>{{ b.service }} · {{ b.price }} lei</p><span class="ok">✓ Programat automat</span></div></div>
+   {% for b, w, past in upcoming %}
+   <div class="bk{{ ' past' if past and b.status != 'programata' }}" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ w.short }} {{ w.num }}</span><b style="font-size:19px">{{ '%02d' % w.hour }}:00</b></div><div><h3>{{ b.name }}</h3><p>{{ b.service }} · {{ b.price }} lei</p>
+    {% if b.status == 'tinuta' %}<span class="ok">✓ Ținută</span>
+    {% elif b.status == 'neprezentare' %}<span class="stx no">✕ Neprezentare</span>
+    {% elif past %}<p class="stx">A avut loc ședința?</p>
+     <div class="mk"><form method="post" action="{{ url_for('mark_booking', bid=b.id) }}">{{ csrf_field() }}<input type="hidden" name="status" value="tinuta"><button class="btn" type="submit">✓ Ținută</button></form>
+      <form method="post" action="{{ url_for('mark_booking', bid=b.id) }}">{{ csrf_field() }}<input type="hidden" name="status" value="neprezentare"><button class="btn gh" type="submit">Nu s-a prezentat</button></form></div>
+    {% else %}<span class="ok">✓ Programat automat</span>{% endif %}
+   </div></div>
    {% else %}
    <div class="empty" style="padding:24px">{% if my_id %}Nicio programare încă. Profilul tău apare în căutare și în Survey.{% else %}Completează-ți profilul de mai sus ca atleții să te poată găsi și programa.{% endif %}</div>
    {% endfor %}
