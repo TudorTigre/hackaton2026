@@ -666,6 +666,62 @@ def test_search_has_no_side_filter():
     assert 'class="flt"' not in page and "Aplică filtrele" not in page and 'class="card"' in page
 
 
+class _FakeGemini:
+    """Răspunsul HTTP al Gemini, simulat: testele nu ies pe internet și nu au nevoie de cheie."""
+    def __init__(self, answer):
+        self.body = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}).encode()
+    def __enter__(self):
+        return self
+    def __exit__(self, *a):
+        return False
+    def read(self):
+        return self.body
+
+
+def test_survey_from_sentence_local():
+    import llm
+    os.environ.pop("GEMINI_API_KEY", None)
+    a, src = llm.survey_from_text("Am 35 de ani, ma doare genunchiul dupa alergat; caut pe cineva rabdator in Cluj, seara, pana in 150 de lei")
+    assert src == "local" and a["sec"] == "te" and a["dom"] == "Kinetoterapie" and "d" in a["goals"]
+    assert a["city"] == "Cluj-Napoca" and a["times"] == ["seara"] and a["budget"] == 150 and a["style"] == "bland"
+    kid, _ = llm.survey_from_text("fiica mea de 9 ani vrea la inot in weekend in Iasi")
+    assert kid["sec"] == "tr" and kid["dom"] == "Înot" and kid["who"] == "copil" and kid["city"] == "Iași"
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    assert "Spune-ne într-o propoziție" in c.get("/start").get_data(as_text=True)
+    r = c.post("/survey/propozitie", data={"text": "vreau sa slabesc, sunt incepator, in Bucuresti dimineata"})
+    assert r.location.endswith("/survey/rezultate")
+    page = c.get("/survey/rezultate").get_data(as_text=True)
+    assert "Am înțeles" in page and "Slăbit" in page and "București" in page and "Corectează" in page
+    c.post("/survey", data={"area": "tr:Fotbal"})                  # Survey-ul clasic nu mai arată propoziția
+    assert "Am înțeles" not in c.get("/survey/rezultate").get_data(as_text=True)
+
+
+def test_survey_from_sentence_gemini(monkeypatch):
+    import llm, urllib.request
+    sent = {}
+    def fake_urlopen(req, timeout):
+        sent["url"], sent["body"], sent["key"] = req.full_url, json.loads(req.data), req.get_header("X-goog-api-key")
+        return _FakeGemini({"sec": "tr", "dom": "Tenis", "goals": ["p", "hack"], "who": "adolescent", "level": "competitie",
+                            "style": "exigent", "times": ["seara"], "places": ["aer_liber"], "format": "individual",
+                            "city": "Timisoara", "budget": 200, "priorities": ["quality"], "extra": "<script>"})
+    monkeypatch.setenv("GEMINI_API_KEY", "cheie-de-test")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    text = "baiatul meu de 15 ani joaca tenis de performanta in Timisoara"
+    a, src = llm.survey_from_text(text)
+    assert src == "gemini" and sent["key"] == "cheie-de-test" and "generateContent" in sent["url"]
+    assert sent["body"]["contents"][0]["parts"][0]["text"] == text            # trimitem doar propoziția
+    assert a["dom"] == "Tenis" and a["goals"] == ["p"] and a["city"] == "Timișoara" and a["level"] == "competitie"
+    def broken(req, timeout):
+        raise TimeoutError()
+    monkeypatch.setattr(urllib.request, "urlopen", broken)                    # Gemini picat → analiza locală
+    a, src = llm.survey_from_text(text)
+    assert src == "local" and a["dom"] == "Tenis" and a["who"] == "adolescent"
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: _FakeGemini({"sec": "xx", "dom": "Hacking", "goals": "p"}))
+    a, src = llm.survey_from_text(text)                                       # valori necunoscute: ignorate
+    assert a["sec"] == "tr" and a["dom"] == "" and a["goals"] == []
+
+
 def test_zz_demo_accounts_removed_when_demo_off():
     """Rulează ultimul: șterge conturile demo, apoi le recreează pentru rularea manuală a celorlalte teste."""
     old = dict(os.environ)

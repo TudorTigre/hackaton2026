@@ -54,6 +54,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **GDPR minim**: pagini de Termeni și Confidențialitate, bife la înregistrare (16+, termeni, acord pentru datele de sănătate la atleți, cu data salvată), butonul „Șterge-mi contul și datele” (cu parola).
 - **Poză de profil** pentru toți (Contul meu; specialiștii și din Panou): JPEG/PNG/WebP de cel mult 4 MB, tăiată pătrat la 320 px și resalvată ca JPEG, fără metadate (EXIF, GPS). Apare în căutare, pe profil, la programare, în meniu și în Inbox.
 - **Confirmarea emailului (demo)**: conturile noi primesc un link de confirmare; până îl deschid nu pot face programări, plăti, scrie mesaje sau trimite documente. Prototipul nu trimite emailuri reale: linkul apare pe ecran („emailul” afișat) și în Vercel → Logs (`[GIM email demo]`). Conturile mai vechi sunt considerate confirmate.
+- **Survey dintr-o propoziție (AI)**: pe pagina de start, atletul scrie ce caută („mă doare genunchiul, Cluj, seara, până în 150 lei”). Google Gemini completează Survey-ul (JSON cu schemă fixă, validat ca formularul), apoi potrivirea o face algoritmul nostru, cu motive. Fără cheie sau dacă Gemini nu răspunde în 12 s, folosim analiza locală (cuvinte-cheie, sport și oraș tolerante la greșeli). Atletul vede ce am înțeles și poate corecta în Survey. La Gemini trimitem doar propoziția (`llm.py`).
 - **Panoul specialistului**: încărcare documente (se salvează doar numele), program săptămânal salvat, numărul de sloturi calculat.
 - **Asistentul GIM**: înțelege text liber (Naive Bayes), tolerează greșeli de scriere, caută pe o rază de 35 km; dacă nu găsește nimic în zonă, spune doar că nu există.
 - **Pagina `/tehnic`**: cifrele live ale algoritmilor (acuratețe, timp de căutare, cache), pentru prezentare.
@@ -83,6 +84,8 @@ $env:GIM_DEMO = "1"; python app.py
    | --- | --- |
    | `DATABASE_URL` | linkul de la pasul 1 |
    | `GIM_SECRET_KEY` | text lung aleatoriu: `python -c "import secrets; print(secrets.token_hex(32))"` |
+   | `GEMINI_API_KEY` | opțional: cheia de pe aistudio.google.com → „Get API key”. Pornește „Spune-ne într-o propoziție” cu Gemini; fără ea, propoziția e înțeleasă de analiza locală |
+   | `GEMINI_MODEL` | opțional: modelul Gemini (implicit `gemini-flash-latest`) |
 
 4. La prima pornire aplicația creează singură tabelele în Supabase, cu Row-Level Security activat (API-ul public Supabase nu le poate citi).
 5. **Contul de admin:** fă-ți un cont normal pe site, apoi în Supabase → SQL Editor rulează:

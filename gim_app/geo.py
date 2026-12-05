@@ -3,6 +3,7 @@
 „În zona ta” înseamnă la cel mult RADIUS_KM de orașul atletului, nu „același nume de oraș”.
 Astfel, cineva din Voluntari găsește antrenori din București (11 km), dar cineva din Ploiești nu (56 km).
 """
+import re
 import math
 
 from textutil import damerau, norm, typo_budget
@@ -40,7 +41,7 @@ def haversine(a: tuple, b: tuple) -> float:
 
 def find_city(text: str):
     """Caută un oraș cunoscut în text, tolerând greșeli de scriere („Timisora” → Timișoara)."""
-    n = " " + norm(text).replace("-", " ") + " "
+    n = " " + re.sub(r"[^a-z0-9]+", " ", norm(text)) + " "      # fără punctuație: „în Cluj, seara”
     for key in sorted(_NORM, key=len, reverse=True):          # potrivire exactă, cel mai lung nume întâi
         if f" {key} " in n:
             return _NORM[key]

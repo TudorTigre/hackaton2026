@@ -18,6 +18,7 @@ import accounts
 import assistant
 import data
 import inbox
+import llm
 import geo
 import matching
 import nlu
@@ -212,7 +213,7 @@ def home():
 @app.get("/start")
 def start():
     """Primul ecran: atletul alege serviciul (antrenor personal sau terapie), apoi primește Survey-ul potrivit."""
-    return render_template("start.html", view="survey",
+    return render_template("start.html", view="survey", err=request.args.get("err"), ai=llm.enabled(),
                            counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
 
 
@@ -228,6 +229,7 @@ def quiz():
     session["seen_quiz"] = True
     if request.method == "POST":
         session["quiz"] = matching.parse(request.form)
+        session.pop("quiz_text", None)
         return redirect(url_for("quiz_results"))
     prev = session.get("quiz") or {}
     sec = request.args.get("sec") or prev.get("sec")
@@ -237,17 +239,34 @@ def quiz():
     return render_template("quiz.html", a=a, sec=sec, view="survey")
 
 
+@app.post("/survey/propozitie")
+def quiz_from_text():
+    """Survey dintr-o propoziție: Gemini (sau analiza locală) completează răspunsurile, apoi potrivirea obișnuită."""
+    session["seen_quiz"] = True
+    text = request.form.get("text", "").strip()
+    if len(text) < 5:
+        return redirect(url_for("start", err="Scrie o propoziție despre ce cauți.") + "#ai")
+    if not security.CHAT_LIMIT.allow(owner()):
+        return redirect(url_for("start", err="Prea multe cereri deodată. Așteaptă câteva secunde.") + "#ai")
+    a, source = llm.survey_from_text(text)
+    session["quiz"] = a
+    session["quiz_text"] = {"text": text[:llm.MAX_CHARS], "source": source}
+    return redirect(url_for("quiz_results"))
+
+
 @app.get("/survey/rezultate")
 def quiz_results():
     a = session.get("quiz")
     if not a:
         return redirect(url_for("quiz"))
+    from_text = session.get("quiz_text")
     res = matching.match(a)
     params = [("sec", a["sec"]), ("dom", a["dom"]), ("city", a["city"] if a["city"] in CITIES else "")]
     params += [("need", g) for g in a["goals"]]
     if a["budget"]:
         params.append(("max", a["budget"]))
-    return render_template("match.html", a=a, res=res, view="survey",
+    return render_template("match.html", a=a, res=res, view="survey", from_text=from_text,
+                           understood=llm.summary(a) if from_text else [],
                            search_url=url_for("home") + "?" + "&".join(f"{k}={v}" for k, v in params if v))
 
 
