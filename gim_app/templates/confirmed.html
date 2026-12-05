@@ -2,7 +2,7 @@
 {% block sec %}{{ s.sec }}{% endblock %}
 {% block body %}
 <main class="wrap"><div class="panel"><div class="done">
- <div class="ic"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#10294C" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg></div>
+ <div class="ic"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg></div>
  <h2>Programare confirmată</h2>
  {% if group|length > 1 %}<p>{{ b.service.split(' · ședința')[0] }} cu {{ s.name }}:</p>
  <ul class="cgrp">{% for x, w in group %}<li><b>{{ w.long }}, ora {{ '%02d' % w.hour }}:00</b></li>{% endfor %}</ul>

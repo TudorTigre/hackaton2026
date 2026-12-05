@@ -46,7 +46,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Profil** cu diplome, cursuri, premii (cu statusul verificării) și recenzii.
 - **Programare**: serviciu → zi → oră liberă → unde (sală cu adresă, aer liber, domiciliu, online) → plata (card simulat sau numerar) → nume. **Pachetul de 4 ședințe** se rezervă în 4 zile sau ore diferite, toate deodată (totul sau nimic). Aceeași oră nu poate fi rezervată de două ori (index unic în baza de date).
 - **Plata cu cardul e simulată**: nu se cer date de card și nu se iau bani.
-- **Ecran de bun venit** pentru vizitatorii fără cont; temă navy (#10294C), accent bleu (#B8D9F5) la antrenori și gri-albastru (#718096) la terapeuți.
+- **Ecran de bun venit** pentru vizitatorii fără cont; fundal bleu (#B8D9F5), accent navy (#10294C) la antrenori și gri-albastru (#718096) la terapeuți.
 - **Conturi** cu trei roluri și un singur login; **Inbox** cu specialiștii și **notificări** (clopoțelul din meniu).
 - **Programările mele**, cu anulare (necesită cont de atlet).
 - **Statusul ședinței**: după ora ședinței, specialistul o marchează „Ținută” sau „Nu s-a prezentat”; doar după o ședință ținută atletul poate lăsa o recenzie (1–5 stele), care schimbă nota din căutare.
