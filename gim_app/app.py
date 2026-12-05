@@ -213,7 +213,7 @@ def home():
 @app.get("/start")
 def start():
     """Primul ecran: atletul alege serviciul (antrenor personal sau terapie), apoi primește Survey-ul potrivit."""
-    return render_template("start.html", view="survey", err=request.args.get("err"), ai=llm.enabled(),
+    return render_template("start.html", view="survey",
                            counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
 
 
@@ -239,15 +239,16 @@ def quiz():
     return render_template("quiz.html", a=a, sec=sec, view="survey")
 
 
+@app.post("/asistent")
 @app.post("/survey/propozitie")
 def quiz_from_text():
     """Survey dintr-o propoziție: Gemini (sau analiza locală) completează răspunsurile, apoi potrivirea obișnuită."""
     session["seen_quiz"] = True
     text = request.form.get("text", "").strip()
     if len(text) < 5:
-        return redirect(url_for("start", err="Scrie o propoziție despre ce cauți.") + "#ai")
+        return redirect(url_for("chat", err="Scrie o propoziție despre ce cauți."))
     if not security.CHAT_LIMIT.allow(owner()):
-        return redirect(url_for("start", err="Prea multe cereri deodată. Așteaptă câteva secunde.") + "#ai")
+        return redirect(url_for("chat", err="Prea multe cereri deodată. Așteaptă câteva secunde."))
     a, source = llm.survey_from_text(text)
     session["quiz"] = a
     session["quiz_text"] = {"text": text[:llm.MAX_CHARS], "source": source}
@@ -621,28 +622,13 @@ def too_big(_):
                                        "Micșorează scanarea sau trimite documentele pe rând."))
 
 
-# ---------- asistentul ----------
+# ---------- asistentul: Survey dintr-o propoziție (Gemini) ----------
 
-@app.route("/asistent", methods=["GET", "POST"])
+@app.get("/asistent")
 def chat():
-    me = owner()
-    st = store.load_chat(me) or assistant.new_state()
-    if request.method == "POST":
-        if request.form.get("reset"):
-            st = assistant.new_state()
-        elif not security.CHAT_LIMIT.allow(me):
-            assistant.bot(st, "Primesc prea multe mesaje deodată. Așteaptă câteva secunde și încearcă din nou.",
-                          st.get("chips", []))
-        else:
-            go = assistant.reply(st, request.form.get("q", ""))
-            if go:
-                store.save_chat(me, st)
-                return redirect(go)
-        st["msgs"] = st["msgs"][-60:]                     # conversația nu crește la nesfârșit
-        store.save_chat(me, st)
-        return redirect(url_for("chat") + "#jos")
-    store.save_chat(me, st)
-    return render_template("assistant.html", st=st, view="asistent")
+    """Asistentul GIM: atletul scrie ce caută, Gemini (sau analiza locală) completează Survey-ul."""
+    return render_template("start.html", view="asistent", ai_page=True, err=request.args.get("err"), ai=llm.enabled(),
+                           counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
 
 
 # ---------- conturi ----------
