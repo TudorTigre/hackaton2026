@@ -8,7 +8,7 @@
  {% for c in convs %}
   {% set name = c.spec.name if me_user.role == 'user' else c.user.name %}
   <a class="conv{{ ' unread' if c.unread }}" href="{{ url_for('inbox_thread', cid=c.id) }}">
-   <div class="av">{{ name.split()|map('first')|join('') }}</div>
+   {{ av(initials(name), (c.spec.pic if c.spec else '') if me_user.role == 'user' else avatar_url(c.user)) }}
    <div><b>{{ name }}</b>{% if me_user.role == 'user' and c.spec %}<small>{{ c.spec.role }} · {{ c.spec.city }}</small>{% endif %}<p>{{ (c.last or 'Conversație nouă')|truncate(110) }}</p></div>
    <span>{% if c.unread %}<b class="n">{{ c.unread }}</b>{% endif %}<small>{{ c.updated[11:16] if c.updated[:10] == today_iso else c.updated[8:10] ~ '.' ~ c.updated[5:7] }}</small></span>
   </a>

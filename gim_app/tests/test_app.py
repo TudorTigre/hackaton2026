@@ -15,6 +15,7 @@ from textutil import damerau
 
 AGREE = {"varsta": "1", "termeni": "1", "sanatate": "1"}       # bifele de la înregistrare
 app.config["CSRF_DISABLED"] = True          # testele de flux nu se ocupă de token; CSRF are testul lui
+app.config["EMAIL_AUTOVERIFY"] = True       # la fel pentru confirmarea emailului; are testul ei
 
 
 def talk(*msgs):
@@ -568,6 +569,74 @@ def test_location_required_for_physical_places():
     r = c.post("/specialisti/profil", data=dict(form, places=["sala", "online"], address="Sala Paul, str. Lungă 5, Iași"))
     page = c.get(f"/specialist/{sid}").get_data(as_text=True)
     assert "Sala Paul, str. Lungă 5, Iași" in page and "primești linkul în Inbox" in page
+
+
+def _png(w=640, h=480, color=(200, 30, 30)):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_email_verification():
+    app.config["EMAIL_AUTOVERIFY"] = False
+    try:
+        c = app.test_client()
+        r = c.post("/cont-nou?rol=user", data={"name": "Ema Noua", "email": "ema@test.ro", "password": "parolabuna1", **AGREE})
+        assert r.location.endswith("/confirma-email")
+        page = c.get("/confirma-email").get_data(as_text=True)
+        link = re.search(r'href="(http[^"]*/confirmare-email/[^"]+)"', page).group(1)
+        u = accounts.authenticate("ema@test.ro", "parolabuna1")
+        assert not u["email_ok"] and link.rsplit("/", 1)[1] not in (u["email_token"] or "")   # în bază doar hash-ul
+        assert "Confirmă-ți adresa de email" in c.get("/cont").get_data(as_text=True)          # bannerul
+        s = next(x for x in SPECIALISTS if store.next_free(x))
+        nf = store.next_free(s)
+        r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Ema", "plata": "numerar"})
+        assert "/confirma-email" in r.location and store.next_free(s) == nf                     # fără programare
+        assert "/confirma-email" in c.post(f"/specialist/{s.id}/mesaj", data={"body": "Salut"}).location
+        assert "/login" in app.test_client().get("/confirmare-email/gresit").location          # link greșit
+        c.post("/confirma-email")                                                               # link nou: cel vechi expiră
+        assert "nu mai e valid" in c.get(link.split("localhost")[1], follow_redirects=True).get_data(as_text=True)
+        link = re.search(r'href="(http[^"]*/confirmare-email/[^"]+)"', c.get("/confirma-email").get_data(as_text=True)).group(1)
+        assert "e confirmată" in c.get(link.split("localhost")[1], follow_redirects=True).get_data(as_text=True)
+        assert accounts.authenticate("ema@test.ro", "parolabuna1")["email_ok"]
+        r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Ema", "plata": "numerar"})
+        assert "/confirmare/" in r.location
+        assert accounts.authenticate("atlet@gim.ro", accounts.demo_password())["email_ok"]      # conturile demo: confirmate
+    finally:
+        app.config["EMAIL_AUTOVERIFY"] = True
+
+
+def test_profile_picture():
+    from PIL import Image
+    coach, athlete = app.test_client(), app.test_client()
+    login(coach, "antrenor@gim.ro")
+    login(athlete, "atlet@gim.ro")
+    me = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())
+    s = BY_ID[me["spec_id"]]
+    assert s.pic == "" and "<img" not in athlete.get(f"/specialist/{s.id}").get_data(as_text=True).split("<main")[1]
+    bad = coach.post("/cont/poza", data={"poza": (io.BytesIO(b"%PDF-1.4 nu e poza"), "a.png")}, content_type="multipart/form-data")
+    assert "err=" in bad.location and not s.pic
+    r = coach.post("/cont/poza", data={"poza": (io.BytesIO(_png()), "eu.png"), "inapoi": "panou"},
+                   content_type="multipart/form-data")
+    assert r.status_code == 302 and "/specialisti" in r.location
+    s = BY_ID[me["spec_id"]]
+    assert s.pic.startswith(f"/poza/{me['id']}.jpg")
+    img = athlete.get(s.pic)
+    assert img.status_code == 200 and img.mimetype == "image/jpeg"
+    assert Image.open(io.BytesIO(img.data)).size == (accounts.AVATAR_PX, accounts.AVATAR_PX)   # tăiată pătrat, micșorată
+    for url in [f"/specialist/{s.id}", f"/specialist/{s.id}/programare", "/?sec=tr&skip=1"]:
+        assert s.pic in athlete.get(url).get_data(as_text=True).replace("&amp;", "&"), url
+    assert s.pic in coach.get("/specialisti").get_data(as_text=True)                          # meniul de sus
+    athlete.post("/cont/poza", data={"poza": (io.BytesIO(_png(300, 900, (0, 90, 200))), "a.png")},
+                 content_type="multipart/form-data")
+    a = accounts.authenticate("atlet@gim.ro", accounts.demo_password())
+    athlete.post(f"/specialist/{s.id}/mesaj", data={"body": "Salut, am o întrebare"})
+    assert f"/poza/{a['id']}.jpg" in coach.get("/inbox").get_data(as_text=True)                # specialistul vede poza atletului
+    old = s.pic
+    coach.post("/cont/poza", data={"sterge": "1"})
+    assert BY_ID[me["spec_id"]].pic == "" and coach.get(old).status_code == 404
+    athlete.post("/cont/poza", data={"sterge": "1"})
 
 
 def test_zz_demo_accounts_removed_when_demo_off():

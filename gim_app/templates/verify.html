@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Confirmă emailul — GIM{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap" style="max-width:640px">
+ {% if me_user.email_ok %}
+ <h1>Email confirmat</h1>
+ {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+ <p class="lead">Adresa {{ me_user.email }} e confirmată. Poți face programări, plăti și trimite mesaje.</p>
+ <a class="btn" href="{{ url_for(('pro' if me_user.role == 'specialist' else 'admin' if me_user.role == 'admin' else 'start')) }}">Continuă</a>
+ {% else %}
+ <h1>Confirmă-ți adresa de email</h1>
+ <p class="lead">Ți-am trimis un link de confirmare la <b>{{ me_user.email }}</b>. Până îl deschizi poți explora site-ul, dar nu poți face programări, plăti, trimite mesaje sau documente.</p>
+ {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+ <div class="box mail">
+  <p class="hint" style="margin:0 0 10px"><b>Prototip:</b> GIM nu trimite încă emailuri reale. Emailul pe care l-ai fi primit e afișat mai jos, doar pentru tine (și apare în log-urile serverului).</p>
+  {% if link %}
+  <div class="mailc">
+   <small>De la: GIM &lt;cont@gim.ro&gt; · Către: {{ me_user.email }}</small>
+   <b>Confirmă-ți contul GIM</b>
+   <p>Salut, {{ me_user.name.split()[0] }}! Apasă butonul ca să confirmi că adresa ta de email e corectă.</p>
+   <a class="btn" href="{{ link }}">Confirmă adresa de email</a>
+  </div>
+  {% else %}
+  <p>Linkul nu mai e afișat în această sesiune. Cere unul nou:</p>
+  {% endif %}
+ </div>
+ <form method="post" action="{{ url_for('verify_email') }}" style="margin-top:14px">{{ csrf_field() }}<button class="btn gh" type="submit">Trimite din nou linkul</button></form>
+ {% endif %}
+</div></main>
+{% endblock %}

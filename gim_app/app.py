@@ -7,8 +7,10 @@ import os
 import secrets
 import time
 from datetime import timedelta
+from urllib.parse import urlencode
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, jsonify, redirect, render_template, request, session, url_for
+from markupsafe import Markup, escape
 
 from accounts import owner, role_required
 
@@ -73,6 +75,8 @@ def reload_pros() -> None:
     for gone in [x.id for x in SPECIALISTS if not x.demo and x.id not in alive]:
         data.remove_registered(gone)
     apply_reviews()
+    data.PICS.clear()
+    data.PICS.update(accounts.spec_avatars())
     search_engine.rebuild()
 
 
@@ -91,7 +95,9 @@ def sync_shared_state() -> None:
         _seen_version[0] = v
 
 
-PUBLIC = {"login", "register", "static", "terms", "privacy", "welcome"}               # singurele pagini disponibile fără cont
+PUBLIC = {"login", "register", "static", "terms", "privacy", "welcome", "confirm_email"}  # singurele pagini disponibile fără cont
+# Până își confirmă emailul, contul nou nu poate face programări, plăti, scrie mesaje sau trimite documente.
+NEEDS_EMAIL = {"book", "pay", "message_specialist", "inbox_thread", "upload", "review"}
 
 
 @app.before_request
@@ -108,6 +114,10 @@ def protect():
             return redirect(url_for("welcome"))
         nxt = request.full_path.rstrip("?") if request.method == "GET" else None
         return redirect(url_for("login", next=nxt))
+    user = accounts.current_user()
+    if (request.method == "POST" and request.endpoint in NEEDS_EMAIL and user and not user["email_ok"]
+            and not app.config.get("EMAIL_AUTOVERIFY")):
+        return redirect(url_for("verify_email", msg="Confirmă-ți mai întâi adresa de email, apoi poți continua."))
 
 
 @app.after_request
@@ -118,6 +128,21 @@ def headers(resp):
     return security.add_headers(resp)
 
 
+def avatar_url(user) -> str:
+    return url_for("avatar", uid=user["id"], v=user["avatar_v"]) if user and user.get("avatar_v") else ""
+
+
+def av(label: str, url: str = "", cls: str = "av") -> Markup:
+    """Poza de profil, sau inițialele când nu există poză."""
+    if url:
+        return Markup(f'<div class="{cls} pic"><img src="{escape(url)}" alt="" loading="lazy"></div>')
+    return Markup(f'<div class="{cls}">{escape(label)}</div>')
+
+
+def initials(name: str) -> str:
+    return "".join(w[0] for w in (name or "?").split())[:3].upper()
+
+
 @app.context_processor
 def globals_for_templates():
     def badge():
@@ -126,7 +151,7 @@ def globals_for_templates():
     user = accounts.current_user()
     return {"me_user": user, "ROLES": accounts.ROLES, "badges": inbox.unread(user) if user else {},
             "NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
-            "csrf_field": security.csrf_field, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
+            "csrf_field": security.csrf_field, "av": av, "avatar_url": avatar_url, "initials": initials, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
             "TIMES": TIMES, "FORMATS": FORMATS, "PRIORITIES": matching.PRIORITIES, "CRITERIA": matching.CRITERIA,
             "ALL_CITIES": sorted(geo.CITY_COORDS), "today_iso": store.today().isoformat()}
 
@@ -570,6 +595,8 @@ def upload():
 
 @app.errorhandler(413)
 def too_big(_):
+    if request.path == url_for("upload_avatar"):
+        return redirect(url_for("account", err="Poza e prea mare: maximum 4 MB.") + "#poza")
     return redirect(url_for("pro", msg="Fișierul e prea mare: maximum 4 MB în total. "
                                        "Micșorează scanarea sau trimite documentele pe rând."))
 
@@ -651,11 +678,12 @@ def register():
                 accounts.record_consent(uid, health=bool(f.get("sanatate")))
                 user = accounts.get_user(uid)
                 accounts.login(user)
+                send_verification(user)
                 inbox.notify(uid, "welcome", "Bine ai venit pe GIM!" + (
                     " Completează-ți profilul ca să apari în căutări." if role == "specialist" else
                     " Fă Survey-ul ca să găsești specialistul potrivit."),
                     url_for("pro") if role == "specialist" else url_for("start"))
-                return redirect(url_for(accounts.HOME[role]))
+                return redirect(url_for("verify_email"))
     return render_template("register.html", errors=errors, role=role, f=f, view="cont")
 
 
@@ -668,7 +696,7 @@ def logout():
 @app.get("/cont")
 @role_required("user", "specialist", "admin")
 def account():
-    return render_template("account.html", view="cont", err=request.args.get("err"))
+    return render_template("account.html", view="cont", err=request.args.get("err"), msg=request.args.get("msg"))
 
 
 @app.post("/cont/sterge")
@@ -688,6 +716,78 @@ def delete_account():
                          url_for("home"))
     accounts.logout()
     return redirect(url_for("login", msg="Contul tău și toate datele lui au fost șterse."))
+
+
+def send_verification(user) -> None:
+    """„Trimite” emailul de confirmare. Prototipul nu are un serviciu de email: linkul apare în log-urile
+    serverului (Vercel → Logs) și pe pagina de confirmare, doar pentru cel care și-a făcut contul."""
+    link = url_for("confirm_email", token=accounts.new_email_token(user["id"]), _external=True)
+    session["verify_link"] = link
+    print(f"[GIM email demo] Către {user['email']}: confirmă-ți contul GIM la {link}", flush=True)
+
+
+@app.route("/confirma-email", methods=["GET", "POST"])
+@role_required("user", "specialist", "admin")
+def verify_email():
+    user = accounts.current_user()
+    if request.method == "POST" and not user["email_ok"]:
+        send_verification(user)
+        return redirect(url_for("verify_email", msg="Am trimis un link nou. Cel vechi nu mai funcționează."))
+    return render_template("verify.html", view="cont", link=None if user["email_ok"] else session.get("verify_link"),
+                           msg=request.args.get("msg"))
+
+
+@app.get("/confirmare-email/<token>")
+def confirm_email(token):
+    user = accounts.confirm_email(token)
+    me = accounts.current_user()
+    if not user:
+        if me and me["email_ok"]:
+            return redirect(url_for("verify_email"))
+        return redirect(url_for("verify_email" if me else "login",
+                                msg="Linkul de confirmare nu mai e valid. Cere unul nou din contul tău."))
+    session.pop("verify_link", None)
+    if me and me["id"] == user["id"]:
+        return redirect(url_for("verify_email", msg="Gata, adresa ta de email e confirmată."))
+    return redirect(url_for("login", msg="Adresa de email e confirmată. Intră în cont."))
+
+
+@app.get("/poza/<int:uid>.jpg")
+def avatar(uid):
+    jpeg = accounts.get_avatar(uid)
+    if not jpeg:
+        abort(404)
+    resp = Response(jpeg, mimetype="image/jpeg")
+    resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"   # adresa se schimbă la fiecare poză nouă
+    return resp
+
+
+@app.post("/cont/poza")
+@role_required("user", "specialist", "admin")
+def upload_avatar():
+    user = accounts.current_user()
+    back = url_for("pro") + "#poza" if request.form.get("inapoi") == "panou" and user["role"] == "specialist" \
+        else url_for("account") + "#poza"
+    if request.form.get("sterge"):
+        accounts.set_avatar(user["id"], None)
+        msg = "Poza a fost ștearsă."
+    else:
+        f = request.files.get("poza")
+        jpeg = accounts.make_avatar(f.read()) if f and f.filename else None
+        if not jpeg:
+            msg = "Alege o poză JPEG, PNG sau WebP (cel mult 4 MB)."
+            return redirect(_with(back, **{"err" if back.startswith(url_for("account")) else "msg": msg}))
+        accounts.set_avatar(user["id"], jpeg)
+        msg = "Poza de profil a fost salvată."
+    reload_pros()                                        # poza apare imediat în căutare și pe profil
+    _seen_version[0] = store.shared_version()
+    return redirect(_with(back, msg=msg))
+
+
+def _with(url: str, **params) -> str:
+    """Adaugă parametri unei adrese care se termină cu o ancoră (#poza)."""
+    path, _, anchor = url.partition("#")
+    return path + ("&" if "?" in path else "?") + urlencode(params) + (f"#{anchor}" if anchor else "")
 
 
 @app.get("/bun-venit")
@@ -734,13 +834,17 @@ def inbox_thread(cid):
         return redirect(url_for("inbox_thread", cid=cid) + "#jos")
     inbox.mark_read(cid, inbox.side_of(user))
     s = BY_ID.get(conv["spec_id"])
-    other = s.name if user["role"] == "user" else accounts.get_user(conv["user_id"])["name"]
+    if user["role"] == "user":
+        other, other_pic = (s.name, s.pic) if s else ("Specialist", "")
+    else:
+        athlete = accounts.get_user(conv["user_id"]) or {"name": "Atlet", "id": 0}
+        other, other_pic = athlete["name"], avatar_url(athlete)
     quiet = None
     if user["role"] == "user" and s and accounts.user_for_spec(s.id):
         nxt = inbox.next_work_time(s, store.now())
         if nxt > store.now():
             quiet = f"{s.name} e acum în afara programului. Primește notificarea {store.day_name((nxt.date() - store.today()).days).lower()} la {nxt.hour}:00."
-    return render_template("thread.html", conv=conv, msgs=inbox.messages(cid), s=s, other=other, quiet=quiet,
+    return render_template("thread.html", conv=conv, msgs=inbox.messages(cid), s=s, other=other, other_pic=other_pic, quiet=quiet,
                            side=inbox.side_of(user), view="inbox", msg=request.args.get("msg"))
 
 

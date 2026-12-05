@@ -33,12 +33,13 @@
  <div class="acct">
   {% if me_user %}
   <a class="bell{% if view=='notificari' %} on{% endif %}" href="{{ url_for('notifications') }}" aria-label="Notificări{% if badges.notifications %}: {{ badges.notifications }} noi{% endif %}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>{% if badges.notifications %}<b class="n">{{ badges.notifications }}</b>{% endif %}</a>
-  <a class="me{% if view=='cont' %} on{% endif %}" href="{{ url_for('account') }}" title="{{ me_user.name }} · {{ ROLES[nav_role] }}"><span class="ini">{{ me_user.name.split()|map('first')|join('')|upper }}</span><span class="who"><b>{{ me_user.name.split()[0] }}</b><small>{{ ROLES[nav_role] }}</small></span></a>
+  <a class="me{% if view=='cont' %} on{% endif %}" href="{{ url_for('account') }}" title="{{ me_user.name }} · {{ ROLES[nav_role] }}">{% if me_user.avatar_v %}<span class="ini pic"><img src="{{ avatar_url(me_user) }}" alt=""></span>{% else %}<span class="ini">{{ initials(me_user.name) }}</span>{% endif %}<span class="who"><b>{{ me_user.name.split()[0] }}</b><small>{{ ROLES[nav_role] }}</small></span></a>
   {% else %}
   {% if request.endpoint == 'login' %}<a class="btn gh login-b" href="{{ url_for('register', rol='user') }}">Cont nou</a>{% else %}<a class="btn login-b" href="{{ url_for('login') }}">Intră în cont</a>{% endif %}
   {% endif %}
  </div>
 </div></header>
+{% if me_user and not me_user.email_ok and request.endpoint not in ('verify_email', 'confirm_email') %}<div class="wrap"><div class="vbanner">Confirmă-ți adresa de email ca să poți face programări și trimite mesaje. <a href="{{ url_for('verify_email') }}">Confirmă acum</a></div></div>{% endif %}
 {% block body %}{% endblock %}
 <footer class="wrap" style="padding:24px 16px 32px;color:var(--mu);font-size:13px">GIM — Get in Motion · prototip de hackathon · <a href="{{ url_for('terms') }}">Termeni</a> · <a href="{{ url_for('privacy') }}">Confidențialitate</a>{% if me_user %} · <a href="{{ url_for('tech') }}">Cum funcționează (tehnic)</a> · <a href="{{ url_for('api_search') }}">API</a>{% endif %}</footer>
 </body>

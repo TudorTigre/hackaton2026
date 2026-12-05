@@ -5,7 +5,7 @@
 <main class="wrap">
  <a class="back" href="{{ url_for('inbox_list') }}">‹ Inbox</a>
  <section class="chat page" aria-label="Conversație cu {{ other }}">
-  <header class="ch"><div class="cav">{{ other.split()|map('first')|join('') }}</div><div><b>{{ other }}</b><small>{% if s and side == 'user' %}{{ s.role }} · {{ s.city }}{% else %}Atlet{% endif %}</small></div>
+  <header class="ch">{{ av(initials(other), other_pic, 'cav') }}<div><b>{{ other }}</b><small>{% if s and side == 'user' %}{{ s.role }} · {{ s.city }}{% else %}Atlet{% endif %}</small></div>
    {% if s and side == 'user' %}<a class="btn gh" style="margin-left:auto;min-height:38px" href="{{ url_for('book', sid=s.id) }}">Programează-te</a>{% endif %}</header>
   <div class="cm" aria-live="polite">
    {% if msg %}<div class="flash err">{{ msg }}</div>{% endif %}

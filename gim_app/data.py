@@ -199,6 +199,12 @@ class Specialist:
         return "".join(w[0] for w in self.name.split())
 
     @property
+    def pic(self) -> str:
+        """Adresa pozei de profil, sau "" (atunci afișăm inițialele)."""
+        uid, v = PICS.get(self.id, (None, None))
+        return f"/poza/{uid}.jpg?v={v}" if uid else ""
+
+    @property
     def rank(self) -> float:
         return -(self.ver * 2 + self.rate * math.log10(max(1, self.revs)))
 
@@ -283,6 +289,7 @@ def demo_profiles_enabled() -> bool:
 
 SPECIALISTS = _build() if demo_profiles_enabled() else []
 BY_ID = {s.id: s for s in SPECIALISTS}
+PICS: dict = {}                     # spec_id → (user_id, versiunea pozei); completat din baza de date
 
 
 def all_roles(sec: str, dom: str = "") -> list:

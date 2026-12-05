@@ -7,7 +7,7 @@
  <form class="panel" method="post" action="{{ url_for('book', sid=s.id) }}">{{ csrf_field() }}
   <input type="hidden" name="svc" value="{{ svc }}"><input type="hidden" name="zi" value="{{ day }}">
   {% if package %}<input type="hidden" name="sel" value="{{ sel_raw }}">{% elif hour is not none %}<input type="hidden" name="ora" value="{{ hour }}">{% endif %}
-  <div class="ph"><div class="av">{{ s.initials }}</div><div><h2>Programare la {{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.city }}</div></div></div>
+  <div class="ph">{{ av(s.initials, s.pic) }}<div><h2>Programare la {{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.city }}</div></div></div>
   <div class="sc">
    {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
    <h3>1. Alege serviciul</h3>

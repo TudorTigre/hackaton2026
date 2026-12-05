@@ -6,6 +6,16 @@
  <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision; clienții îți plătesc ședința direct ție. Completează profilul de mai jos ca să apari în căutări și în Survey.</p>
  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
  <div class="pro">
+  <div class="box wide" id="poza"><h2>Poza de profil</h2>
+   <p>Atleții văd poza pe profilul tău, în căutări, la programare și în Inbox. O față zâmbitoare, bine luminată, contează.</p>
+   <form class="picf" method="post" action="{{ url_for('upload_avatar') }}" enctype="multipart/form-data">{{ csrf_field() }}<input type="hidden" name="inapoi" value="panou">
+   {{ av(initials(me_user.name), avatar_url(me_user), 'av big') }}
+   <div><input class="inp" type="file" name="poza" accept="image/jpeg,image/png,image/webp" aria-label="Alege o poză" required>
+    <p class="hint" style="margin:6px 0 0">JPEG, PNG sau WebP, cel mult 4 MB. O tăiem pătrat și o micșorăm; ștergem automat metadatele (inclusiv locația).</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" type="submit">Salvează poza</button>
+    </div></div>
+  </form>
+  </div>
   <form class="box wide regf" id="profil" method="post" action="{{ url_for('save_pro_profile') }}" enctype="multipart/form-data">{{ csrf_field() }}
    <div><h2>{{ 'Profilul tău de specialist' if me and me.get('id') else 'Completează-ți profilul de specialist' }}</h2>
     <p>Ce scrii aici e folosit de Survey: atleții primesc recomandarea ta când răspunsurile lor se potrivesc cu profilul tău.{% if my_id %} <a href="{{ url_for('profile', sid=my_id) }}">Vezi profilul tău public</a>.{% endif %}</p></div>

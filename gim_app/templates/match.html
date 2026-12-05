@@ -15,7 +15,7 @@
  {% for r in res.results %}{% set s = r.s %}
   <article class="mcard">
    <div class="mtop">
-    <div class="av">{{ s.initials }}</div>
+    {{ av(s.initials, s.pic) }}
     <div><h3><a href="{{ url_for('profile', sid=s.id) }}">{{ s.name }}</a>{% if s.ver %}{{ badge() }}{% endif %}</h3>
      <p class="role">{{ s.role }} · {{ s.city }}{% if r.dist is not none and r.dist >= 1 %} ({{ r.dist|round|int }} km){% endif %} · {{ s.price }} lei/ședință</p>
      <p class="why">De ce: {{ r.reasons|join(', ') }}.</p>
