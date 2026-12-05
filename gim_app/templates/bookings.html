@@ -3,7 +3,6 @@
 <main class="page"><div class="wrap">
  <h1>Programările mele</h1>
  <p class="lead">Toate rezervările tale, confirmate automat. Specialistul primește notificarea în programul lui de lucru, nu după ore.</p>
- <p><a class="chip" href="{{ url_for('progress') }}">📈 Progresul meu</a></p>
  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
  {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
  {% for b, s, w, past in items %}

@@ -160,7 +160,6 @@ def delete_account(user) -> list:
                     (uid, spec))
         con.execute("DELETE FROM conversations WHERE user_id=? OR spec_id=?", (uid, spec))
         con.execute("DELETE FROM reviews WHERE owner=? OR sid=?", (me, spec))
-        con.execute("DELETE FROM evaluations WHERE owner=? OR sid=?", (me, spec))
         con.execute("DELETE FROM bookings WHERE owner=? OR sid=?", (me, spec))
         con.execute("DELETE FROM notifications WHERE user_id=?", (uid,))
         con.execute("DELETE FROM avatars WHERE user_id=?", (uid,))

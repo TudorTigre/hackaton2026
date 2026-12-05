@@ -19,7 +19,7 @@
  </div>
  <div class="box" style="display:grid;gap:10px">
   {% if me_user.role == 'user' %}
-  <a class="chip" href="{{ url_for('my_bookings') }}">Programările mele</a><a class="chip" href="{{ url_for('progress') }}">Progresul meu</a><a class="chip" href="{{ url_for('inbox_list') }}">Inbox</a><a class="chip" href="{{ url_for('start') }}">Refă Survey-ul</a>
+  <a class="chip" href="{{ url_for('my_bookings') }}">Programările mele</a><a class="chip" href="{{ url_for('inbox_list') }}">Inbox</a><a class="chip" href="{{ url_for('start') }}">Refă Survey-ul</a>
   {% elif me_user.role == 'specialist' %}
   <a class="chip" href="{{ url_for('pro') }}">Panoul specialistului</a><a class="chip" href="{{ url_for('inbox_list') }}">Inbox</a>{% if me_user.spec_id %}<a class="chip" href="{{ url_for('profile', sid=me_user.spec_id) }}">Profilul meu public</a>{% endif %}
   {% else %}
