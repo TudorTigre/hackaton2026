@@ -220,7 +220,7 @@ def home():
 @app.get("/start")
 def start():
     """Primul ecran: atletul alege serviciul (antrenor personal sau terapie), apoi primește Survey-ul potrivit."""
-    return render_template("start.html", view="survey",
+    return render_template("start.html", view="survey", err=request.args.get("err"), ai=llm.enabled(),
                            counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
 
 
@@ -253,9 +253,9 @@ def quiz_from_text():
     session["seen_quiz"] = True
     text = request.form.get("text", "").strip()
     if len(text) < 5:
-        return redirect(url_for("chat", err="Scrie o propoziție despre ce cauți."))
+        return redirect(url_for("start", err="Scrie o propoziție despre ce cauți.") + "#ai")
     if not security.CHAT_LIMIT.allow(owner()):
-        return redirect(url_for("chat", err="Prea multe cereri deodată. Așteaptă câteva secunde."))
+        return redirect(url_for("start", err="Prea multe cereri deodată. Așteaptă câteva secunde.") + "#ai")
     a, source = llm.survey_from_text(text)
     session["quiz"] = a
     session["quiz_text"] = {"text": text[:llm.MAX_CHARS], "source": source}
@@ -629,13 +629,10 @@ def too_big(_):
                                        "Micșorează scanarea sau trimite documentele pe rând."))
 
 
-# ---------- asistentul: Survey dintr-o propoziție (Gemini) ----------
-
 @app.get("/asistent")
 def chat():
-    """Asistentul GIM: atletul scrie ce caută, Gemini (sau analiza locală) completează Survey-ul."""
-    return render_template("start.html", view="asistent", ai_page=True, err=request.args.get("err"), ai=llm.enabled(),
-                           counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
+    """Fostul tab „Asistent”: caseta cu propoziția e acum pe pagina Survey."""
+    return redirect(url_for("start") + "#ai")
 
 
 # ---------- conturi ----------

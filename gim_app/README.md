@@ -58,7 +58,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Confirmarea emailului (demo)**: conturile noi primesc un link de confirmare; până îl deschid nu pot face programări, plăti, scrie mesaje sau trimite documente. Prototipul nu trimite emailuri reale: linkul apare pe ecran („emailul” afișat) și în Vercel → Logs (`[GIM email demo]`). Conturile mai vechi sunt considerate confirmate.
 - **Survey dintr-o propoziție (AI)**: pe pagina de start, atletul scrie ce caută („mă doare genunchiul, Cluj, seara, până în 150 lei”). Google Gemini completează Survey-ul (JSON cu schemă fixă, validat ca formularul), apoi potrivirea o face algoritmul nostru, cu motive. Fără cheie sau dacă Gemini nu răspunde în 12 s, folosim analiza locală (cuvinte-cheie, sport și oraș tolerante la greșeli). Atletul vede ce am înțeles și poate corecta în Survey. La Gemini trimitem doar propoziția (`llm.py`).
 - **Panoul specialistului**: încărcare documente (se salvează doar numele), program săptămânal salvat, numărul de sloturi calculat.
-- **Asistentul GIM** (meniul „Asistent”): caseta „Spune-ne într-o propoziție”, cu Survey-ul clasic dedesubt. Vezi mai jos „Survey dintr-o propoziție (AI)”.
+- **Survey-ul** (meniul „Survey”): caseta „Spune-ne într-o propoziție” (Gemini), cu Survey-ul clasic dedesubt. Vezi mai jos „Survey dintr-o propoziție (AI)”.
 - **Pagina `/tehnic`**: cifrele live ale algoritmilor (acuratețe, timp de căutare, cache), pentru prezentare.
 
 ## Conturi demo (doar pe calculator)

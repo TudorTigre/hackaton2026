@@ -25,7 +25,6 @@
   {% elif nav_role == 'user' %}
   <a href="{{ url_for('home') }}" class="navl{% if view=='cauta' %} on{% endif %}">{{ icon('search') }}Caută</a>
   <a href="{{ url_for('start') }}" class="navl{% if view=='survey' %} on{% endif %}">{{ icon('survey') }}Survey</a>
-  <a href="{{ url_for('chat') }}" class="navl{% if view=='asistent' %} on{% endif %}">{{ icon('chat') }}Asistent</a>
   <a href="{{ url_for('my_bookings') }}" class="navl{% if view=='programari' %} on{% endif %}">{{ icon('cal') }}<span>Programări{% set n = nav_badge() %}{% if n %} <b class="n">{{ n }}</b>{% endif %}</span></a>
   <a href="{{ url_for('inbox_list') }}" class="navl{% if view=='inbox' %} on{% endif %}">{{ icon('inbox') }}<span>Inbox{% if badges.messages %} <b class="n">{{ badges.messages }}</b>{% endif %}</span></a>
   {% endif %}
