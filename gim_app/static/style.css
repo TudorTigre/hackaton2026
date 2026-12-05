@@ -379,3 +379,11 @@ p a,.hint a,footer a,td a,li a:not([class]){color:var(--tr)}
 .mailc{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px;display:grid;gap:8px}
 .mailc small{color:var(--mu)}.mailc p{margin:0}.mailc .btn{justify-self:start}
 .grid.nof{grid-template-columns:minmax(0,1fr)}
+/* Survey dintr-o propoziție */
+.aiq{display:grid;gap:10px;background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:18px;margin:18px 0 8px}
+.aiq textarea{min-height:84px;padding:12px;resize:vertical;font:inherit}
+.aif{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.aif small{color:var(--mu);flex:1;min-width:220px}
+.aib{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;background:var(--ac);color:var(--on-ac);font-size:12px;font-weight:700}
+.or{display:flex;align-items:center;gap:12px;color:var(--mu);font-size:14px;margin:18px 0}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--ln)}
+.aiu{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;margin:0 0 18px;display:grid;gap:8px}
+.aiu p{margin:0}.aiu .tag{margin:2px 4px 2px 0;display:inline-block;background:var(--bg);border:1px solid var(--ln)}.aiu .chip{justify-self:start}

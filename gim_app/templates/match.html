@@ -11,6 +11,11 @@
   {% elif a.city %}Momentan nu există {{ SEC[a.sec].many }}{% if a.dom %} de {{ a.dom|lower }}{% endif %} în {{ a.city }} sau la cel mult 35 km care să lucreze cu {{ {'copil':'copii','adolescent':'adolescenți','senior':'seniori'}.get(a.who, 'adulți') }}{% if a.budget %} în bugetul tău{% endif %}.
   {% else %}Niciun specialist nu îndeplinește toate condițiile obligatorii. Încearcă alt sport sau un buget mai mare.{% endif %}
  </p>
+ {% if from_text %}<div class="aiu">
+  <p><b>Ai scris:</b> „{{ from_text.text }}”</p>
+  <p><b>Am înțeles{{ ' (Gemini)' if from_text.source == 'gemini' else '' }}:</b> {% for u in understood %}<span class="tag">{{ u }}</span>{% endfor %}</p>
+  <a class="chip" href="{{ url_for('quiz', sec=a.sec) }}">Corectează răspunsurile în Survey</a>
+ </div>{% endif %}
  <div class="mres">
  {% for r in res.results %}{% set s = r.s %}
   <article class="mcard">
