@@ -1,9 +1,8 @@
 # Antrenori (working name)
 
-A website where athletes in Romania find a coach for face-to-face sessions in 6 sports: fotbal 1v1, tenis, padel, baschet 1v1, tenis de masă and biliard.
+An app where athletes find and book personal coaches, and coaches pay a (simulated) subscription to be featured. Proof of concept: no real payments, made-up test data.
 
-- Product spec: [SPEC.md](SPEC.md)
-- Competition spec: [SPEC_COMPETITION.md](SPEC_COMPETITION.md)
+- **Plan and build plan: [PLAN.md](PLAN.md)** (this replaces `SPEC.md` and `SPEC_COMPETITION.md`, which are no longer followed)
 
 **Current state: milestone V1-0 (project skeleton).** There is a Romanian home page with a header, footer and the 6 sport tiles. There are no accounts, database tables or search yet; those come in V1-1 and later.
 
