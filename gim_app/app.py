@@ -3,6 +3,7 @@
 Pornire:  python app.py   apoi deschide http://127.0.0.1:5000
 Metodele folosite sunt explicate în METODE.md.
 """
+import hashlib
 import os
 import secrets
 import time
@@ -145,6 +146,12 @@ def initials(name: str) -> str:
     return "".join(w[0] for w in (name or "?").split())[:3].upper()
 
 
+# Versiunea foii de stil (amprenta conținutului): după fiecare modificare, adresa ei se schimbă,
+# iar browserele și Vercel nu mai pot folosi o copie veche din cache.
+with open(os.path.join(app.static_folder, "style.css"), "rb") as _css:
+    CSS_VERSION = hashlib.sha256(_css.read()).hexdigest()[:10]
+
+
 @app.context_processor
 def globals_for_templates():
     def badge():
@@ -153,7 +160,7 @@ def globals_for_templates():
     user = accounts.current_user()
     return {"me_user": user, "ROLES": accounts.ROLES, "badges": inbox.unread(user) if user else {},
             "NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
-            "csrf_field": security.csrf_field, "av": av, "avatar_url": avatar_url, "initials": initials, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
+            "csrf_field": security.csrf_field, "CSS_VERSION": CSS_VERSION, "av": av, "avatar_url": avatar_url, "initials": initials, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
             "TIMES": TIMES, "FORMATS": FORMATS, "PRIORITIES": matching.PRIORITIES, "CRITERIA": matching.CRITERIA,
             "ALL_CITIES": sorted(geo.CITY_COORDS), "today_iso": store.today().isoformat()}
 
@@ -213,7 +220,7 @@ def home():
 @app.get("/start")
 def start():
     """Primul ecran: atletul alege serviciul (antrenor personal sau terapie), apoi primește Survey-ul potrivit."""
-    return render_template("start.html", view="survey",
+    return render_template("start.html", view="survey", err=request.args.get("err"), ai=llm.enabled(),
                            counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
 
 
@@ -246,9 +253,9 @@ def quiz_from_text():
     session["seen_quiz"] = True
     text = request.form.get("text", "").strip()
     if len(text) < 5:
-        return redirect(url_for("chat", err="Scrie o propoziție despre ce cauți."))
+        return redirect(url_for("start", err="Scrie o propoziție despre ce cauți.") + "#ai")
     if not security.CHAT_LIMIT.allow(owner()):
-        return redirect(url_for("chat", err="Prea multe cereri deodată. Așteaptă câteva secunde."))
+        return redirect(url_for("start", err="Prea multe cereri deodată. Așteaptă câteva secunde.") + "#ai")
     a, source = llm.survey_from_text(text)
     session["quiz"] = a
     session["quiz_text"] = {"text": text[:llm.MAX_CHARS], "source": source}
@@ -622,13 +629,10 @@ def too_big(_):
                                        "Micșorează scanarea sau trimite documentele pe rând."))
 
 
-# ---------- asistentul: Survey dintr-o propoziție (Gemini) ----------
-
 @app.get("/asistent")
 def chat():
-    """Asistentul GIM: atletul scrie ce caută, Gemini (sau analiza locală) completează Survey-ul."""
-    return render_template("start.html", view="asistent", ai_page=True, err=request.args.get("err"), ai=llm.enabled(),
-                           counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
+    """Fostul tab „Asistent”: caseta cu propoziția e acum pe pagina Survey."""
+    return redirect(url_for("start") + "#ai")
 
 
 # ---------- conturi ----------

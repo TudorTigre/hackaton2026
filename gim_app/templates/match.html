@@ -38,6 +38,6 @@
   </article>
  {% endfor %}
  </div>
- <div class="qa"><a class="btn gh" href="{{ url_for('quiz', sec=a.sec) }}">Modifică răspunsurile din Survey</a>{% if res.results %}<a class="chip" href="{{ search_url }}">Vezi toți în căutare</a>{% endif %}<a class="chip" href="{{ url_for('chat') }}">Întreabă asistentul</a></div>
+ <div class="qa"><a class="btn gh" href="{{ url_for('quiz', sec=a.sec) }}">Modifică răspunsurile din Survey</a>{% if res.results %}<a class="chip" href="{{ search_url }}">Vezi toți în căutare</a>{% endif %}<a class="chip" href="{{ url_for('start') }}#ai">Descrie în altă propoziție</a></div>
 </div></main>
 {% endblock %}
