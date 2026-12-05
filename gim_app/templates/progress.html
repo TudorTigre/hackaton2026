@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_progress.html" import progress_table with context %}
+{% block title %}Progresul meu — GIM{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap" style="max-width:900px">
+ <a class="back" href="{{ url_for('my_bookings') }}">‹ Programările mele</a>
+ <h1>Progresul meu</h1>
+ <p class="lead">După fiecare ședință, specialistul îți dă un status pe 4 categorii. Aici vezi cum evoluezi de la o ședință la alta.</p>
+ {% for s, prog in groups %}
+ <section class="box" id="s{{ s.id }}" style="margin-bottom:16px">
+  <div class="pgh">{{ av(s.initials, s.pic) }}<div><h2>{{ s.name }}</h2><p>{{ s.role }} · {{ prog.cols|length }} {{ 'ședință evaluată' if prog.cols|length == 1 else 'ședințe evaluate' }}</p></div></div>
+  {{ progress_table(prog, EVAL_STATUS) }}
+ </section>
+ {% else %}
+ <div class="empty"><b>Încă nu ai nicio ședință evaluată.</b><br>După fiecare ședință ținută, specialistul îți notează progresul, iar acesta apare aici.<br><br><a class="btn" href="{{ url_for('my_bookings') }}">Programările mele</a></div>
+ {% endfor %}
+</div></main>
+{% endblock %}

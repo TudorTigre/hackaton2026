@@ -397,3 +397,25 @@ p a,.hint a,footer a,td a,li a:not([class]){color:var(--tr)}
 .nav .n,.bell .n,.conv .n,.okb{background:var(--yl);color:#1D2B33}
 .wl-dots{display:flex;justify-content:center;margin:2px 0 8px}.wl-dots i{width:18px;height:18px;border-radius:50%;margin:0 -3px;mix-blend-mode:multiply}
 .wl-dots i:nth-child(1){background:var(--tr)}.wl-dots i:nth-child(2){background:var(--te)}.wl-dots i:nth-child(3){background:var(--yl)}
+/* evaluarea după ședință și progresul */
+.pd{display:inline-block;width:26px;height:26px;border-radius:50%;vertical-align:middle}
+.pd.p-up{background:var(--tr);color:#1D2B33}.pd.p-same{background:var(--yl);color:#1D2B33}.pd.p-down{background:#C9D0D4;color:#1D2B33}.pd.p-none{box-shadow:inset 0 0 0 2px var(--ln)}
+table.prog{border-collapse:collapse;width:100%;min-width:420px}
+table.prog th,table.prog td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--ln);white-space:nowrap}
+table.prog tr>th:first-child{text-align:left;font-weight:700}table.prog tr:first-child th{font-size:12px;color:var(--mu);font-weight:600}
+table.prog td.tr{text-align:left;font-size:13px;color:var(--mu);font-weight:600}
+.plg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mu);margin:10px 0 0}.plg .pd{width:16px;height:16px}
+.pnotes{margin-top:12px;display:grid;gap:6px;font-size:14px}.pnotes p{margin:0}
+.pgh{display:flex;gap:12px;align-items:center;margin-bottom:10px}.pgh .av{width:48px;height:48px;font-size:16px;border-radius:14px}.pgh p{margin:2px 0 0;color:var(--mu);font-size:14px}
+.evf{display:grid;gap:14px}
+.evr{border:0;padding:0;margin:0;display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:10px}
+.evr legend{float:left;font-weight:700;padding:0}
+.evo{display:flex;gap:8px;flex-wrap:wrap}
+.ev input{position:absolute;opacity:0;pointer-events:none}
+.ev span{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:12px;border:1.5px solid var(--ln);background:var(--bg);font-weight:700;cursor:pointer}
+.ev input:focus-visible+span{outline:3px solid var(--ok);outline-offset:2px}
+.ev.e-up input:checked+span{background:var(--tr);border-color:var(--tr)}.ev.e-same input:checked+span{background:var(--yl);border-color:var(--yl)}
+.ev.e-down input:checked+span{background:#C9D0D4;border-color:#9AA5AB}
+@media(max-width:600px){.evr{grid-template-columns:minmax(0,1fr)}}
+.tform .tg{grid-column:1/-1;order:3;font-size:14px}
+.ev span{gap:8px}.ev .pd{width:14px;height:14px}.ev input:checked+span .pd{box-shadow:0 0 0 2px #fff}

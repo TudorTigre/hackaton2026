@@ -768,6 +768,56 @@ def test_documents_are_saved_and_viewable():
     assert store.document_file(doc["id"]) is None
 
 
+def test_evaluation_and_progress():
+    athlete, coach, other = app.test_client(), app.test_client(), app.test_client()
+    login(athlete, "atlet@gim.ro")
+    login(coach, "antrenor@gim.ro")
+    sid = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())["spec_id"]
+    b1, b2 = _past_booking("atlet@gim.ro", sid, days_ago=9, hour=9), _past_booking("atlet@gim.ro", sid, days_ago=2, hour=9)
+    assert coach.get(f"/specialisti/programari/{b1}/evaluare").status_code == 404        # doar după „Ținută”
+    r = coach.post(f"/specialisti/programari/{b1}", data={"status": "tinuta"})
+    assert r.location.endswith(f"/specialisti/programari/{b1}/evaluare")                # direct la evaluare
+    page = coach.get(r.location).get_data(as_text=True)
+    assert all(c in page for c in ["Tehnică", "Forță", "Rezistență", "Atitudine", "Progres", "Stabil", "De lucrat"])
+    r = coach.post(r.location, data={"tehnica": "up", "forta": "same"})                 # incomplet: refuzat
+    assert r.status_code == 400 and "fiecare categorie" in r.get_data(as_text=True) and not store.get_evaluation(b1)
+    coach.post(f"/specialisti/programari/{b1}/evaluare", data={"tehnica": "down", "forta": "same", "rezistenta": "up",
+                                                                "atitudine": "up", "nota": "Bun început."})
+    coach.post(f"/specialisti/programari/{b2}", data={"status": "tinuta"})
+    panel = coach.get("/specialisti").get_data(as_text=True)
+    assert f"/programari/{b2}/evaluare" in panel and "Evaluează ședința" in panel     # ținută, neevaluată: în listă
+    assert f"/programari/{b1}/evaluare" not in panel                                    # evaluată: iese din listă
+    page = coach.get(f"/specialisti/programari/{b2}/evaluare").get_data(as_text=True)
+    assert "Progresul lui Maria până acum" in page and "Bun început." in page          # istoricul, la evaluare
+    coach.post(f"/specialisti/programari/{b2}/evaluare", data={"tehnica": "up", "forta": "up", "rezistenta": "up",
+                                                                "atitudine": "hack"})
+    assert not store.get_evaluation(b2)                                                 # valoare necunoscută: refuzat
+    coach.post(f"/specialisti/programari/{b2}/evaluare", data={"tehnica": "up", "forta": "up", "rezistenta": "up",
+                                                                "atitudine": "same"})
+    assert "a evaluat ședința" in athlete.get("/notificari").get_data(as_text=True)
+    prog = athlete.get("/progres").get_data(as_text=True)
+    assert "Progresul meu" in prog and "Andrei Popescu" in prog and prog.count('class="pd p-up"') >= 5 and "Bun început." in prog
+    assert "2 din 2 în progres" in prog and "↑" not in prog                                               # rezistența: progres de două ori
+    assert athlete.get(f"/specialisti/programari/{b2}/evaluare").status_code == 403     # atletul nu evaluează
+    other.post("/cont-nou?rol=specialist", data={"name": "Spec Strain", "email": "strain@test.ro", "password": "parolabuna1", **AGREE})
+    assert other.get(f"/specialisti/programari/{b2}/evaluare").status_code == 404       # alt specialist nu vede
+    fresh = app.test_client()
+    fresh.post("/cont-nou?rol=user", data={"name": "Fara Evaluari", "email": "faraev@test.ro", "password": "parolabuna1", **AGREE})
+    assert "Încă nu ai nicio ședință evaluată" in fresh.get("/progres").get_data(as_text=True)
+
+
+def test_admin_test_history():
+    admin, athlete = app.test_client(), app.test_client()
+    login(admin, "admin@gim.ro")
+    c = app.test_client()
+    c.post("/cont-nou?rol=user", data={"name": "Ion Progres", "email": "progres@test.ro", "password": "parolabuna1", **AGREE})
+    sid = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())["spec_id"]
+    r = admin.post("/admin/sedinta-test", data={"atlet": "progres@test.ro", "specialist": str(sid), "istoric": "1"})
+    assert "4 ședințe trecute deja evaluate" in unquote_plus(r.location)
+    prog = c.get("/progres").get_data(as_text=True)
+    assert "4 ședințe evaluate" in prog and prog.count('class="pd ') >= 16
+
+
 def test_zz_demo_accounts_removed_when_demo_off():
     """Rulează ultimul: șterge conturile demo, apoi le recreează pentru rularea manuală a celorlalte teste."""
     old = dict(os.environ)

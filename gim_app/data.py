@@ -133,6 +133,10 @@ TIMES = {"dimineata": ("Dimineața", "07–12"), "pranz": ("La prânz", "12–16
          "weekend": ("În weekend", "sâm–dum")}
 TIME_HOURS = {"dimineata": set(range(7, 12)), "pranz": set(range(12, 16)), "seara": set(range(16, 22))}
 FORMATS = {"individual": "Individual", "grup": "În grup mic"}
+# Evaluarea după ședință: 4 categorii fixe pe tip de specialist, fiecare cu un status simplu.
+EVAL_CATS = {"tr": {"tehnica": "Tehnică", "forta": "Forță", "rezistenta": "Rezistență", "atitudine": "Atitudine"},
+             "te": {"durere": "Durere", "mobilitate": "Mobilitate", "forta": "Forță", "acasa": "Exerciții acasă"}}
+EVAL_STATUS = {"up": ("turcoaz", "Progres"), "same": ("galben", "Stabil"), "down": ("gri", "De lucrat")}   # (culoare, nume)
 OUTDOOR = {"Fotbal", "Atletism", "Ciclism", "Schi", "Escaladă", "Tenis", "Padel", "Rugby", "Volei", "CrossFit"}
 HOME_OK = {"Fitness", "Yoga", "Pilates", "Box", "Kickboxing", "Kinetoterapie", "Masaj sportiv", "Fizioterapie"}
 ONLINE_OK = {"Psihologie sportivă", "Nutriție sportivă", "Yoga", "Fitness", "Pilates"}
