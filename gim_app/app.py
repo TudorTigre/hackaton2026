@@ -7,7 +7,7 @@ import os
 import secrets
 import time
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, session, url_for
 from markupsafe import Markup, escape
@@ -910,6 +910,28 @@ def admin_document(doc_id):
                      f"Documentul „{doc['title']}” a fost {'aprobat. Profilul tău e verificat' if ok else 'respins. Încarcă o variantă clară'}.",
                      url_for("pro"))
     return redirect(url_for("admin", msg="Decizie salvată.") + "#documente")
+
+
+@app.get("/documente/<int:doc_id>")
+@role_required("admin", "specialist")
+def document_file(doc_id):
+    """Fișierul unui document: doar pentru admin și pentru specialistul care l-a încărcat."""
+    found = store.document_file(doc_id)
+    user = accounts.current_user()
+    if not found or (user["role"] != "admin" and found[0]["owner"] != owner()):
+        abort(404)
+    doc, content = found
+    kind = doc["kind"] or ""
+    resp = Response(content, mimetype=store.MIME.get(kind, "application/octet-stream"))
+    name = doc["title"].replace('"', "")
+    disposition = "inline" if kind in store.INLINE else "attachment"
+    resp.headers["Content-Disposition"] = f"{disposition}; filename*=UTF-8''{quote(name)}"
+    # Fișierul nu poate rula cod în pagina noastră. PDF-ul e excepția: vizualizatorul PDF din browser nu
+    # merge în modul „sandbox”, deci pentru el doar interzicem încadrarea în alt site.
+    resp.headers["Content-Security-Policy"] = ("frame-ancestors 'none'" if kind == "PDF" else
+                                               "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'")
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 @app.post("/admin/sedinta-test")

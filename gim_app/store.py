@@ -7,6 +7,7 @@ Baza de date:
 Tot SQL-ul din aplicație e scris cu `?` și sintaxă comună celor două; diferențele sunt tratate aici.
 """
 import atexit
+import base64
 import hashlib
 import secrets
 import json
@@ -129,6 +130,7 @@ def init_db() -> None:
             status TEXT NOT NULL, created TEXT NOT NULL, sha256 TEXT, kind TEXT
         );
 
+        CREATE TABLE IF NOT EXISTS doc_files (doc_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS schedules (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS chats (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS pros (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT UNIQUE NOT NULL,
@@ -424,37 +426,86 @@ def documents(owner):
     return [(r["title"], r["status"]) for r in rows]
 
 
-# Primii octeți ai fișierului („magic bytes”) spun tipul real, indiferent de extensie.
-SIGNATURES = {b"%PDF-": "PDF", b"\x89PNG\r\n\x1a\n": "PNG", b"\xff\xd8\xff": "JPEG"}
+# Tipul real al fișierului e citit din conținut („magic bytes”), nu din extensie: un .exe redenumit .pdf e respins.
+SIGNATURES = {b"\x89PNG\r\n\x1a\n": "PNG", b"\xff\xd8\xff": "JPEG", b"{\\rtf": "RTF"}
 HEIF_BRANDS = (b"heic", b"heix", b"hevc", b"heif", b"mif1", b"msf1")        # pozele făcute cu iPhone-ul
+KIND_LABEL = "PDF, poză (JPEG, PNG, HEIC, WebP), Word (DOCX), OpenDocument (ODT), RTF sau text (TXT)"
+MIME = {"PDF": "application/pdf", "PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp", "HEIC": "image/heic",
+        "RTF": "application/rtf", "TXT": "text/plain; charset=utf-8", "ODT": "application/vnd.oasis.opendocument.text",
+        "DOCX": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+INLINE = {"PDF", "PNG", "JPEG", "WEBP", "TXT"}                              # se deschid direct în browser
 
 
-def file_kind(head: bytes):
+def _office_kind(content: bytes):
+    """DOCX și ODT sunt arhive ZIP. Le acceptăm doar dacă arhiva chiar e un document text, fără macro-uri."""
+    import io
+    import zipfile
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            names = set(z.namelist())
+            if any("vbaproject" in n.lower() or n.lower().endswith((".bin", ".exe", ".js")) for n in names):
+                return None
+            if "word/document.xml" in names:
+                return "DOCX"
+            if "mimetype" in names and z.read("mimetype").strip() == b"application/vnd.oasis.opendocument.text":
+                return "ODT"
+    except Exception:
+        return None
+    return None
+
+
+def _is_text(content: bytes) -> bool:
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return False
+    return bool(text.strip()) and not any(ord(c) < 32 and c not in "\t\r\n\f" for c in text)
+
+
+def file_kind(content: bytes):
+    head = content[:16]
+    if b"%PDF-" in content[:1024]:                      # unele PDF-uri (scanere, telefoane) au câțiva octeți înainte
+        return "PDF"
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return "WEBP"
     if head[4:8] == b"ftyp" and head[8:12] in HEIF_BRANDS:
         return "HEIC"
-    return next((k for sig, k in SIGNATURES.items() if head.startswith(sig)), None)
+    if head.startswith(b"PK\x03\x04"):
+        return _office_kind(content)
+    kind = next((k for sig, k in SIGNATURES.items() if head.startswith(sig)), None)
+    if kind:
+        return kind
+    return "TXT" if _is_text(content) else None
 
 
 def add_document(owner, title, content: bytes) -> str:
-    """Verifică și salvează un document. Întoarce statusul afișat specialistului.
+    """Verifică și salvează un document (cu tot cu fișier, ca adminul să-l poată deschide).
+    Întoarce statusul afișat specialistului.
 
-    - tipul e citit din conținut, nu din extensie (un .exe redenumit .pdf e respins);
+    - tipul e citit din conținut, nu din extensie;
     - amprenta SHA-256 detectează aceeași diplomă încărcată de două conturi diferite (posibilă fraudă).
     """
-    kind = file_kind(content[:16])
+    kind = file_kind(content)
     if not kind:
-        return "Respins: fișierul nu e PDF sau o poză (JPEG, PNG, HEIC, WebP)"
+        return f"Respins: acceptăm {KIND_LABEL}"
     digest = hashlib.sha256(content).hexdigest()
     with db() as con:
         other = con.execute("SELECT owner FROM documents WHERE sha256=?", (digest,)).fetchall()
         if any(r["owner"] == owner for r in other):
             return "Deja încărcat"
         status = "Semnalat: același fișier există pe alt cont" if other else "În verificare · ~48 h"
-        con.execute("INSERT INTO documents(owner,title,status,created,sha256,kind) VALUES(?,?,?,?,?,?)",
-                    (owner, title, status, now().isoformat(), digest, kind))
+        doc_id = con.execute("INSERT INTO documents(owner,title,status,created,sha256,kind) VALUES(?,?,?,?,?,?) RETURNING id",
+                             (owner, title, status, now().isoformat(), digest, kind)).fetchone()[0]
+        con.execute("INSERT INTO doc_files(doc_id,data) VALUES(?,?)", (doc_id, base64.b64encode(content).decode()))
     return status
+
+
+def document_file(doc_id):
+    """(documentul, conținutul) sau None. Documentele încărcate înainte de salvarea fișierelor nu au conținut."""
+    with db() as con:
+        doc = con.execute("SELECT id, owner, title, kind FROM documents WHERE id=?", (doc_id,)).fetchone()
+        f = con.execute("SELECT data FROM doc_files WHERE doc_id=?", (doc_id,)).fetchone() if doc else None
+    return (dict(doc), base64.b64decode(f["data"])) if f else None
 
 
 # ---------- conversațiile asistentului ----------
@@ -500,7 +551,9 @@ def get_pro(owner):
 
 def all_documents():
     with db() as con:
-        return [dict(r) for r in con.execute("SELECT id, owner, title, status, created, kind, sha256 FROM documents ORDER BY id DESC")]
+        return [dict(r) for r in con.execute(
+            "SELECT d.id, d.owner, d.title, d.status, d.created, d.kind, d.sha256, f.doc_id IS NOT NULL AS saved "
+            "FROM documents d LEFT JOIN doc_files f ON f.doc_id = d.id ORDER BY d.id DESC")]
 
 
 def set_document_status(doc_id, status):

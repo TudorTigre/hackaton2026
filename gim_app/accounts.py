@@ -163,6 +163,7 @@ def delete_account(user) -> list:
         con.execute("DELETE FROM bookings WHERE owner=? OR sid=?", (me, spec))
         con.execute("DELETE FROM notifications WHERE user_id=?", (uid,))
         con.execute("DELETE FROM avatars WHERE user_id=?", (uid,))
+        con.execute("DELETE FROM doc_files WHERE doc_id IN (SELECT id FROM documents WHERE owner=?)", (me,))
         for table in ("documents", "schedules", "chats", "pros"):
             con.execute(f"DELETE FROM {table} WHERE owner=?", (me,))
         con.execute("DELETE FROM users WHERE id=?", (uid,))
