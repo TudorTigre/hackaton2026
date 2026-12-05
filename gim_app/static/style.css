@@ -378,3 +378,4 @@ p a,.hint a,footer a,td a,li a:not([class]){color:var(--tr)}
 .okb{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--ac);color:var(--on-ac);font-size:12px;font-weight:700}
 .mailc{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px;display:grid;gap:8px}
 .mailc small{color:var(--mu)}.mailc p{margin:0}.mailc .btn{justify-self:start}
+.grid.nof{grid-template-columns:minmax(0,1fr)}

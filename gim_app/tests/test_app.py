@@ -1,5 +1,6 @@
 """Teste: python tests/test_app.py   (sau python -m pytest tests)"""
 import io, json, os, re, sys, tempfile
+from urllib.parse import unquote_plus
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 os.environ["GIM_DEMO"] = "1"                # testele folosesc conturile demo
@@ -568,7 +569,8 @@ def test_location_required_for_physical_places():
     sid = int(r.location.rsplit("/", 1)[1])
     r = c.post("/specialisti/profil", data=dict(form, places=["sala", "online"], address="Sala Paul, str. Lungă 5, Iași"))
     page = c.get(f"/specialist/{sid}").get_data(as_text=True)
-    assert "Sala Paul, str. Lungă 5, Iași" in page and "primești linkul în Inbox" in page
+    assert "Sala Paul, str. Lungă 5, Iași" in page and "Inbox" not in page.split("<main")[1].split("<footer")[0]
+    assert "Ai o întrebare" not in page
 
 
 def _png(w=640, h=480, color=(200, 30, 30)):
@@ -637,6 +639,31 @@ def test_profile_picture():
     coach.post("/cont/poza", data={"sterge": "1"})
     assert BY_ID[me["spec_id"]].pic == "" and coach.get(old).status_code == 404
     athlete.post("/cont/poza", data={"sterge": "1"})
+
+
+def test_unconfirmed_specialist_reaches_admin_queue():
+    """Un specialist nou, care încă nu și-a confirmat emailul, își poate trimite documentele (și de pe telefon)."""
+    app.config["EMAIL_AUTOVERIFY"] = False
+    try:
+        c = app.test_client()
+        c.post("/cont-nou?rol=specialist", data={"name": "Dan Telefon", "email": "dan.telefon@test.ro", "password": "parolabuna1", **AGREE})
+        heic = b"\x00\x00\x00\x18ftypheic" + b"poza diploma de pe iphone"
+        r = c.post("/specialisti/documente", data=dict(PRO_FORM, name="Dan Telefon", doc=(io.BytesIO(heic), "IMG_0001.HEIC")),
+                   content_type="multipart/form-data")
+        assert r.status_code == 302 and "/specialisti" in r.location and "În verificare" in unquote_plus(r.location)
+        a = app.test_client()
+        login(a, "admin@gim.ro")
+        page = a.get("/admin").get_data(as_text=True)
+        assert "IMG_0001.HEIC" in page and "documente trimise" in page and "(neconfirmat)" in page
+    finally:
+        app.config["EMAIL_AUTOVERIFY"] = True
+
+
+def test_search_has_no_side_filter():
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    page = c.get("/?sec=tr&skip=1").get_data(as_text=True)
+    assert 'class="flt"' not in page and "Aplică filtrele" not in page and 'class="card"' in page
 
 
 def test_zz_demo_accounts_removed_when_demo_off():

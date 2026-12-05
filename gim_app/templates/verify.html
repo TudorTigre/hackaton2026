@@ -9,7 +9,7 @@
  <a class="btn" href="{{ url_for(('pro' if me_user.role == 'specialist' else 'admin' if me_user.role == 'admin' else 'start')) }}">Continuă</a>
  {% else %}
  <h1>Confirmă-ți adresa de email</h1>
- <p class="lead">Ți-am trimis un link de confirmare la <b>{{ me_user.email }}</b>. Până îl deschizi poți explora site-ul, dar nu poți face programări, plăti, trimite mesaje sau documente.</p>
+ <p class="lead">Ți-am trimis un link de confirmare la <b>{{ me_user.email }}</b>. Până îl deschizi poți explora site-ul, dar nu poți face programări, plăti sau trimite mesaje.</p>
  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
  <div class="box mail">
   <p class="hint" style="margin:0 0 10px"><b>Prototip:</b> GIM nu trimite încă emailuri reale. Emailul pe care l-ai fi primit e afișat mai jos, doar pentru tine (și apare în log-urile serverului).</p>
