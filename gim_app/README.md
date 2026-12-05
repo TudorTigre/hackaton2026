@@ -10,7 +10,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Apoi deschide <http://127.0.0.1:5000>.
+Apoi deschide <http://127.0.0.1:5000>. Fără cont, aplicația te duce la login; folosește unul dintre conturile demo de mai jos.
 
 Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 
@@ -32,7 +32,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
 | `accounts.py` | Conturi cu trei roluri (Atlet, Specialist, Admin), parole scrypt, acces pe roluri, conturi demo |
 | `inbox.py` | Mesaje Atlet ↔ Specialist și notificări cu livrare amânată în afara programului |
-| `tests/test_app.py` | 23 de teste |
+| `tests/test_app.py` | 25 de teste |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
 ## Ce face

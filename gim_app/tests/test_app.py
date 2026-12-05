@@ -6,6 +6,7 @@ import store
 store.DB_PATH = Path(tempfile.mkdtemp()) / "test.db"
 import accounts, assistant, data, geo, inbox, matching, nlu, ranking, security
 from werkzeug.datastructures import MultiDict
+import app as app_module
 from app import app
 from data import SPECIALISTS
 from search_engine import INDEX
@@ -93,13 +94,27 @@ def test_file_kind_and_hash():
 
 
 def login(c, email, pw=accounts.DEMO_PASSWORD):
+    app_module.LOGIN_LIMIT.state.clear()     # testele vin toate de la aceeași adresă; limita de login are testul ei
     r = c.post("/login", data={"email": email, "password": pw})
     assert r.status_code == 302, r.get_data(as_text=True)[:200]
     return r
 
 
+def test_login_required():
+    c = app.test_client()
+    for url in ["/", "/start", "/survey?sec=tr", "/specialist/1", "/asistent", "/tehnic", "/programari", "/inbox", "/admin"]:
+        r = c.get(url)
+        assert r.status_code == 302 and "/login" in r.location, url        # fără cont → login
+    assert "next=/specialist/1" in c.get("/specialist/1").location.replace("%2F", "/")   # revii unde voiai
+    assert c.get("/api/specialisti").status_code == 401
+    assert c.get("/login").status_code == 200 and c.get("/cont-nou").status_code == 200
+    r = c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.DEMO_PASSWORD, "next": "/specialist/1"})
+    assert r.location.endswith("/specialist/1")
+
+
 def test_pages_and_booking():
     c = app.test_client()
+    login(c, "atlet@gim.ro")
     r = c.get("/")                                          # prima vizită → alegerea serviciului
     assert r.status_code == 302 and r.location.endswith("/start")
     assert c.get("/start").status_code == 200
@@ -111,18 +126,13 @@ def test_pages_and_booking():
     assert "Ce antrenor ți se potrivește?" in tr_page and "Individual sau în grup?" in tr_page
     assert "Ce terapeut ți se potrivește?" in te_page and "Kinetoterapie" in te_page and "Fotbal" not in te_page
     assert ">10</i>" in te_page and ">11</i>" in tr_page    # numerotarea se adaptează
-    for url in ["/", "/?sec=te&dom=Kinetoterapie&city=Iași", "/?q=portar+fotbl", "/tehnic", "/login", "/cont-nou",
+    for url in ["/", "/?sec=te&dom=Kinetoterapie&city=Iași", "/?q=portar+fotbl", "/tehnic",
                 "/api/specialisti?q=kineto", "/api/specialisti/1/sloturi"]:
         assert c.get(url).status_code == 200, url
     assert "script-src 'none'" in c.get("/").headers["Content-Security-Policy"]
     assert "Potrivire" not in c.get("/").get_data(as_text=True)     # eticheta verde a dispărut din Caută
-    for url in ["/specialisti", "/programari", "/inbox", "/admin", "/notificari"]:
-        assert c.get(url).status_code == 302, url                     # fără cont → login
     s = next(x for x in SPECIALISTS if x.demo and store.next_free(x))
     nf = store.next_free(s)
-    r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Test"})
-    assert "/login" in r.location                                     # programarea cere cont de atlet
-    login(c, "atlet@gim.ro")
     assert c.get("/specialisti").status_code == 403 and c.get("/admin").status_code == 403
     r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Test"})
     assert r.status_code == 302 and "/confirmare/" in r.location
@@ -257,6 +267,7 @@ def test_registration_and_match():
 
 def test_therapy_quiz():
     c = app.test_client()
+    login(c, "atlet@gim.ro")
     r = c.post("/survey", data={"sec": "te", "area": "te:", "goals": ["d"], "who": "senior", "city": "Brasov"})
     assert r.status_code == 302
     page = c.get("/survey/rezultate").get_data(as_text=True)
@@ -265,10 +276,24 @@ def test_therapy_quiz():
     assert res["results"] and all(r["s"].sec == "te" and "seniori" in r["s"].ages for r in res["results"])
 
 
+def test_login_rate_limit():
+    app_module.LOGIN_LIMIT.state.clear()
+    c = app.test_client()
+    codes = [c.post("/login", data={"email": "atlet@gim.ro", "password": "gresit"}).status_code for _ in range(9)]
+    assert codes[:8] == [401] * 8
+    assert "Prea multe încercări" in c.post("/login", data={"email": "atlet@gim.ro", "password": "x"}).get_data(as_text=True)
+    app_module.LOGIN_LIMIT.state.clear()
+
+
 def test_csrf():
     app.config["CSRF_DISABLED"] = False
     try:
         c = app.test_client()
+        app_module.LOGIN_LIMIT.state.clear()
+        token = re.search(r'name="csrf" value="([^"]+)"', c.get("/login").get_data(as_text=True)).group(1)
+        assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.DEMO_PASSWORD}).status_code == 400
+        assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.DEMO_PASSWORD,
+                                      "csrf": token}).status_code == 302
         assert c.post("/asistent", data={"q": "salut"}).status_code == 400          # fără token: respins
         page = c.get("/asistent").get_data(as_text=True)
         token = re.search(r'name="csrf" value="([^"]+)"', page).group(1)

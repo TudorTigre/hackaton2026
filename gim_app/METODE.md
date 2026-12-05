@@ -259,6 +259,7 @@ Media bayesiană îi dă nota medie a platformei până primește recenzii reale
 Un singur ecran de login, trei tipuri de cont: **Atlet** (user), **Specialist** și **Admin**. Rolul e salvat la cont, iar după login fiecare ajunge în zona lui: atletul la căutare, specialistul în panou, adminul în panoul de admin.
 
 - **Parole:** nu se salvează niciodată în clar. Folosim **scrypt**, prin `generate_password_hash` din Werkzeug. E un algoritm lent intenționat și „greu de memorie”, deci ghicirea a milioane de parole pe placa video devine foarte scumpă.
+- **Totul cere cont:** fără login, orice pagină te trimite la „Intră în cont” (API-ul răspunde cu 401), iar după autentificare revii exact la pagina pe care voiai s-o deschizi. Singurele pagini publice sunt login-ul și crearea contului; regula e într-un singur loc (`PUBLIC` din `app.py`), deci nu poate fi uitată pe o pagină nouă.
 - **Acces pe roluri:** decoratorul `@role_required("specialist")` stă pe fiecare pagină. Fără cont, ești trimis la login. Cu alt rol, primești 403, „Nu ai acces aici”. Testele verifică fiecare combinație.
 - **Sesiune nouă la login** (anti „session fixation”): sesiunea veche e ștearsă, deci un id de sesiune furat înainte de login nu mai valorează nimic.
 - **Fără „open redirect”:** după login te întoarcem doar la o adresă din site (`/inbox` merge, `//site-străin.com` nu).
@@ -311,13 +312,13 @@ Fiecare fișier are o singură responsabilitate și poate fi testat separat. Ave
 
 ## 14. Teste
 
-Rulați testele cu `python tests/test_app.py`. Sunt 23 de teste, care verifică:
+Rulați testele cu `python tests/test_app.py`. Sunt 25 de teste, care verifică:
 - distanța de editare, BM25 cu greșeli de scriere, Naive Bayes și acuratețea lui, haversine, media bayesiană;
 - conversații complete cu asistentul: sport inexistent în zonă, oraș necunoscut, Voluntari → București, semne grave;
 - token bucket, magic bytes și SHA-256 (duplicat pe alt cont);
 - fluxul de început (alegerea serviciului, apoi Survey-ul adaptat) și Survey-ul pentru terapie;
 - Survey-ul: filtrele obligatorii (copii, oraș necunoscut, rază), ponderile, ordinea rezultatelor și **scoruri realiste** (plajă de valori, fără 100% la un Survey gol);
-- conturile: login, parole cu hash, email duplicat, acces pe roluri, suspendare, redirecționări sigure;
+- conturile: orice pagină cere login (cu întoarcere la pagina cerută), limita de încercări, parole cu hash, email duplicat, acces pe roluri, suspendare, redirecționări sigure;
 - Inbox și notificări: conversația merge în ambele sensuri, altcineva nu o poate vedea, mesajul automat la profilurile demo, orele de liniște;
 - înregistrarea unui specialist nou și faptul că iese primul când atletul are exact preferințele lui;
 - toate paginile, o programare, blocarea dublei rezervări, invalidarea cache-ului, API-ul și CSRF.
@@ -326,7 +327,7 @@ Rulați testele cu `python tests/test_app.py`. Sunt 23 de teste, care verifică:
 
 ## Demonstrația de 5 minute pentru juriu
 
-1. **Survey-ul:** deschideți site-ul pentru prima dată. Apare ecranul „Cu ce te putem ajuta?”: alegeți „Antrenor personal”, apoi Tenis, Performanță, Avansat, stil „Exigent”, seara, București, iar la „ce contează” bifați stilul. Rezultatele au cercul de potrivire, motivele, „De știut” și tabelul „Cum am calculat”. *„Analiză multi-criteriu cu ponderi personalizate și filtre de siguranță: un copil nu primește niciodată un antrenor doar pentru adulți.”*
+1. **Survey-ul:** deschideți site-ul. Apare login-ul; intrați cu contul demo de **Atlet**. Apare ecranul „Cu ce te putem ajuta?”: alegeți „Antrenor personal”, apoi Tenis, Performanță, Avansat, stil „Exigent”, seara, București, iar la „ce contează” bifați stilul. Rezultatele au cercul de potrivire, motivele, „De știut” și tabelul „Cum am calculat”. *„Analiză multi-criteriu cu ponderi personalizate și filtre de siguranță: un copil nu primește niciodată un antrenor doar pentru adulți.”*
    Arătați și „Terapie pentru sportivi”: Survey-ul se schimbă singur, cu alte întrebări și altă culoare.
 2. **Trei conturi, două ferestre:** în fereastra 1 intrați ca **Atlet** (contul demo), deschideți profilul lui Andrei Popescu și trimiteți-i un mesaj. În fereastra 2 (incognito) intrați ca **Specialist**. Mesajul e în Inbox, răspundeți, iar atletul vede clopoțelul cu notificarea. Apoi intrați ca **Admin** și aprobați un document încărcat de specialist: profilul lui primește insigna „Verificat”.
    *„Parole cu scrypt, acces pe roluri, iar notificările respectă programul specialistului: după ore, se amână automat.”*

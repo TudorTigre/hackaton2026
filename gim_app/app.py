@@ -56,11 +56,19 @@ accounts.seed_demo(_register_demo_pro)
 search_engine.rebuild()
 
 
+PUBLIC = {"login", "register", "static"}               # singurele pagini disponibile fără cont
+
+
 @app.before_request
 def protect():
     request.started = time.perf_counter()
     if request.method == "POST" and not request.path.startswith("/api/") and not app.config.get("CSRF_DISABLED"):
         security.check_csrf()
+    if request.endpoint not in PUBLIC and not accounts.current_user():
+        if request.path.startswith("/api/"):
+            return jsonify({"eroare": "autentificare necesară"}), 401
+        nxt = request.full_path.rstrip("?") if request.method == "GET" and request.path != "/" else None
+        return redirect(url_for("login", next=nxt))
 
 
 @app.after_request
