@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="page"><div class="wrap">
+ <h1>Panoul specialistului</h1>
+ <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision; clienții îți plătesc ședința direct ție. Exemplu pentru un trainer fictiv: Andrei Popescu, fitness, București.</p>
+ {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+ <div class="pro">
+  <div class="box">
+   <h2>Verificarea profilului</h2><p>Fiecare document e confirmat direct cu instituția care l-a emis.</p>
+   <ol class="steps">
+    <li class="d"><i>✓</i><div><b>Documente încărcate</b><span>Diplome, licențe, certificate de curs</span></div></li>
+    <li class="d"><i>✓</i><div><b>Confirmare la emitent</b><span>Facultăți, federații, colegii profesionale</span></div></li>
+    <li class="c"><i>3</i><div><b>Premii și rezultate</b><span>Verificate în rezultate oficiale · în curs</span></div></li>
+    <li><i>4</i><div><b>Insigna „Verificat”</b><span>Apare pe profil și te urcă în căutări</span></div></li>
+   </ol>
+   <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" style="display:grid;gap:8px">
+    <input type="file" name="doc" multiple accept=".pdf,.jpg,.jpeg,.png" class="inp" style="padding:10px">
+    <button class="btn" type="submit">＋ Trimite la verificare</button>
+   </form>
+   <ul class="docs">{% for t, st in docs %}<li><span>{{ t }}</span><em style="color:{{ 'var(--te)' if st=='Verificat' else 'var(--mu)' }}">{{ ('✓ ' ~ st) if st=='Verificat' else st }}</em></li>{% endfor %}</ul>
+  </div>
+  <div class="box">
+   <h2>Clienți noi, fără promovare</h2><p>Ultimele 30 de zile (date demonstrative).</p>
+   <div class="kp"><div><b>1.284</b><span>vizualizări profil</span></div><div><b>46</b><span>programări</span></div><div><b>19</b><span>clienți noi</span></div></div>
+   <h2 style="font-size:17px;margin:20px 0 10px">Următoarele programări</h2>
+   {% for p in [('Azi','18:00','Ioana D.','Evaluare inițială · client nou'),('Mâine','08:00','Mihai S.','Ședință individuală'),('Mâine','19:00','Larisa P.','Pachet 4 ședințe · 2/4'),('Mie','17:00','Radu C.','Ședință individuală · client nou')] %}
+   <div class="bk" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ p[0] }}</span><b style="font-size:19px">{{ p[1] }}</b></div><div><h3>{{ p[2] }}</h3><p>{{ p[3] }}</p><span class="ok">✓ Programat automat</span></div></div>
+   {% endfor %}
+  </div>
+  <form class="box wide" id="program" method="post" action="{{ url_for('save_schedule') }}">
+   <h2>Programul tău de lucru</h2><p>Îl setezi o singură dată. Clienții văd doar orele libere și se programează singuri.</p>
+   <div class="sch">
+    {% for d in order %}{% set r = sch.days[d|string] %}
+    <div class="dr{{ '' if r.on else ' off' }}"><label><input type="checkbox" name="on{{ d }}" value="1"{{ ' checked' if r.on }}>{{ day_names[d] }}</label>
+     <select name="s{{ d }}" aria-label="Început {{ day_names[d] }}">{% for h in range(6, 23) %}<option value="{{ h }}"{{ ' selected' if h==r.s }}>{{ '%02d' % h }}:00</option>{% endfor %}</select>
+     <select name="e{{ d }}" aria-label="Sfârșit {{ day_names[d] }}">{% for h in range(6, 23) %}<option value="{{ h }}"{{ ' selected' if h==r.e }}>{{ '%02d' % h }}:00</option>{% endfor %}</select></div>
+    {% endfor %}
+   </div>
+   <div class="ps">
+    <div><label for="dur">Durata ședinței</label><select id="dur" name="dur">{% for v in [45, 60, 90] %}<option value="{{ v }}"{{ ' selected' if v==sch.dur }}>{{ v }} min</option>{% endfor %}</select></div>
+    <div><label for="pause">Pauză între clienți</label><select id="pause" name="pause">{% for v in [0, 10, 15] %}<option value="{{ v }}"{{ ' selected' if v==sch.pause }}>{{ 'Fără' if v==0 else v ~ ' min' }}</option>{% endfor %}</select></div>
+   </div>
+   <label class="tg" style="margin-top:10px"><input type="checkbox" name="quiet" value="1"{{ ' checked' if sch.quiet }}> Fără mesaje sau notificări în afara programului</label>
+   <div class="sum"><b>{{ total }} sloturi</b> pe săptămână, în {{ sch.days.values()|selectattr('on')|list|length }} zile. Clienții le rezervă singuri, tu primești doar confirmarea{{ ', și numai în programul tău' if sch.quiet }}.</div>
+   <button class="btn" type="submit" style="margin-top:14px">Salvează programul</button>
+  </form>
+ </div>
+</div></main>
+{% endblock %}

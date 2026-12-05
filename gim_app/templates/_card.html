@@ -1,0 +1,10 @@
+{% macro badge() %}<svg class="vb" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-label="Verificat"><path d="M12 2l2.6 2.2 3.4-.4.9 3.3 3 1.7-1.3 3.2 1.3 3.2-3 1.7-.9 3.3-3.4-.4L12 22l-2.6-2.2-3.4.4-.9-3.3-3-1.7 1.3-3.2-1.3-3.2 3-1.7.9-3.3 3.4.4z"/><path d="m8 12 3 3 5-6" stroke="#fff" stroke-width="2.2" fill="none"/></svg>{% endmacro %}
+{% macro card(s, nf) %}
+<a class="card" href="{{ url_for('profile', sid=s.id) }}">
+ <div class="av">{{ s.initials }}</div>
+ <div><h3>{{ s.name }}{% if s.ver %}{{ badge() }}{% endif %}</h3><p class="role">{{ s.role }} · {{ s.dom }}</p>
+  <div class="meta"><span class="st">{{ s.rate }}</span><span>{{ s.revs }} recenzii</span><span>{{ s.city }}</span><span>{{ s.years }} ani exp.</span></div>
+  <div class="tags">{% for n in s.needs %}<span class="tag">{{ NEEDS[n] }}</span>{% endfor %}{% if not s.ver %}<span class="pend">Verificare în curs</span>{% endif %}</div></div>
+ <div class="cp"><b>{{ s.price }} lei <small>/ședință</small></b><span class="nx">{{ 'Liber: ' ~ nf.label if nf else 'Complet 2 săptămâni' }}</span><span class="btn">Programează-te</span></div>
+</a>
+{% endmacro %}

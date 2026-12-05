@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Programare — {{ s.name }}{% endblock %}
+{% block sec %}{{ s.sec }}{% endblock %}
+{% block body %}
+<main class="wrap">
+ <a class="back" href="{{ url_for('profile', sid=s.id) }}">‹ Profilul lui {{ s.name }}</a>
+ <form class="panel" method="post" action="{{ url_for('book', sid=s.id, zi=day, ora=hour) }}">
+  <div class="ph"><div class="av">{{ s.initials }}</div><div><h2>Programare la {{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.city }}</div></div></div>
+  <div class="sc">
+   {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+   <h3>1. Alege serviciul</h3>
+   <div class="svc">{% for name, price in svcs %}<label><span><input type="radio" name="svc" value="{{ loop.index0 }}"{{ ' checked' if loop.index0==svc }}> {{ name }}</span><span style="white-space:nowrap">{{ price }} lei</span></label>{% endfor %}</div>
+   <h3>2. Alege ziua</h3>
+   <div class="days scroll">{% for d in days %}<a class="day{{ ' on' if d.i==day }}{{ ' dis' if not d.free }}" href="{{ url_for('book', sid=s.id, svc=svc, zi=d.i) }}"><span>{{ d.short }}</span><b>{{ d.num }}</b><span>{{ d.mon }}</span><small>{{ (d.free ~ ' libere') if d.free else ('ocupat' if d.open else 'închis') }}</small></a>{% endfor %}</div>
+   <h3>3. Alege ora · {{ day_label }}</h3>
+   <div class="slots">{% for x in slots %}{% if x.taken %}<span class="slot" aria-label="ocupat">{{ '%02d' % x.h }}:00</span>{% else %}<a class="slot{{ ' on' if x.h==hour }}" href="{{ url_for('book', sid=s.id, svc=svc, zi=day, ora=x.h) }}">{{ '%02d' % x.h }}:00</a>{% endif %}{% else %}<p>Specialistul nu lucrează în această zi.</p>{% endfor %}</div>
+   <h3>4. Numele tău</h3>
+   <input class="inp" name="nume" autocomplete="name" placeholder="ex. Maria Ionescu" required>
+   <p style="font-size:13px;color:var(--mu)">Primești confirmarea și un memento cu o zi înainte. Poți anula gratuit cu 12 ore înainte. Plata se face direct specialistului.</p>
+  </div>
+  <div class="foot"><a class="btn gh" href="{{ url_for('profile', sid=s.id) }}">‹ Profil</a>
+   {% if hour is not none %}<button class="btn" type="submit">Confirmă · {{ '%02d' % hour }}:00</button>{% else %}<span class="btn" style="opacity:.45">Alege o oră</span>{% endif %}</div>
+ </form>
+</main>
+{% endblock %}

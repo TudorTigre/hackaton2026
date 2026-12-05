@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block sec %}{{ s.sec }}{% endblock %}
+{% block body %}
+<main class="wrap"><div class="panel"><div class="done">
+ <div class="ic"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg></div>
+ <h2>Programare confirmată</h2>
+ <p><b style="color:var(--ink)">{{ when.long }}, ora {{ when.hour }}:00</b><br>{{ b.service }} cu {{ s.name }}, {{ s.city }}. Plătești {{ b.price }} lei direct specialistului. Nu e nevoie să suni sau să scrii.</p>
+ <a class="btn" href="{{ url_for('my_bookings') }}">Vezi programările mele</a> <a class="btn gh" href="{{ url_for('home') }}">Înapoi la căutare</a>
+</div></div></main>
+{% endblock %}
