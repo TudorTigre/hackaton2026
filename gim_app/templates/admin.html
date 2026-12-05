@@ -21,7 +21,7 @@
   <div class="scroll"><table class="tt">
    <tr><th>Document</th><th>Specialist</th><th>Tip</th><th>Status</th><th></th></tr>
    {% for d in docs %}<tr><td>{{ d.title }}<br><small style="color:var(--mu)">SHA-256 {{ (d.sha256 or '')[:12] }}…</small></td><td>{{ d.user.name if d.user else d.owner }}</td><td>{{ d.kind or '—' }}</td>
-    <td style="color:{{ 'var(--te)' if d.status=='Verificat' else '#d93025' if d.status.startswith(('Respins','Semnalat')) else 'var(--mu)' }};font-weight:700">{{ d.status }}</td>
+    <td style="color:{{ 'var(--good)' if d.status=='Verificat' else 'var(--bad)' if d.status.startswith(('Respins','Semnalat')) else 'var(--mu)' }};font-weight:700">{{ d.status }}</td>
     <td style="white-space:nowrap">{% if d.status != 'Verificat' and not d.status.startswith('Respins') %}<form method="post" action="{{ url_for('admin_document', doc_id=d.id) }}" style="display:inline">{{ csrf_field() }}<button class="btn" name="decizie" value="aproba" style="min-height:36px">Aprobă</button> <button class="btn gh" name="decizie" value="respinge" style="min-height:36px">Respinge</button></form>{% endif %}</td></tr>
    {% else %}<tr><td colspan="5" style="color:var(--mu)">Niciun document încărcat încă.</td></tr>{% endfor %}
   </table></div>

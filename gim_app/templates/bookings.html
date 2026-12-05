@@ -8,7 +8,8 @@
  {% for b, s, w, past in items %}
  {% if past and (loop.first or not loop.previtem[3]) %}<h2 class="bkh">Ședințe trecute</h2>{% endif %}
  <div class="bk{{ ' past' if past }}" id="p{{ b.id }}"><div class="dt"><span>{{ w.short }}</span><b>{{ w.num }}</b><span>{{ w.mon }} · {{ w.hour }}:00</span></div>
-  <div><h3>{{ s.name }}</h3><p>{{ s.role }} · {{ s.city }}</p><p>{{ b.service }} · {{ b.price }} lei, plătit direct specialistului</p>
+  <div><h3>{{ s.name }}</h3><p>{{ s.role }} · {{ s.city }}</p><p>{{ b.service }} · {{ b.price }} lei · {% if b.payment == 'card' and b.paid %}✓ plătit cu cardul (simulat){% elif b.payment == 'card' %}<a href="{{ url_for('pay', bid=b.id) }}">plătește acum</a>{% else %}numerar la ședință{% endif %}</p>
+   {% if b.place %}<p>📍 {{ place_label(s, b.place) }}</p>{% endif %}
    {% if b.status == 'tinuta' %}<span class="ok">✓ Ședință ținută</span>
    {% elif b.status == 'neprezentare' %}<span class="stx no">✕ Neprezentare</span>
    {% elif past %}<span class="stx">Așteaptă confirmarea specialistului</span>

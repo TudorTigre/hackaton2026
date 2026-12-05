@@ -181,6 +181,7 @@ class Specialist:
     places: list = field(default_factory=list)
     formats: list = field(default_factory=list)
     about: str = ""
+    address: str = ""                # adresa sălii, cabinetului sau a locului în aer liber
     demo: bool = True                # False = specialist înregistrat prin formular
     owner: str | None = None
 
@@ -271,6 +272,7 @@ def _match_profile(s, n) -> None:
     s.places = [p for p in PLACES if p in pl]
     s.formats = ["individual"] + (["grup"] if s.sec == "tr" and ("grup" in role or rnd(n + .25) > .55) else [])
     s.about = f"{STYLES[s.style][1]} Lucrez cu {', '.join(LEVEL_PLURAL[x] for x in s.levels)}."
+    s.address = f"Sport Center, str. Libertății {1 + n % 90}, {s.city}"
 
 
 def demo_profiles_enabled() -> bool:
@@ -298,6 +300,19 @@ def search(sec="tr", dom="", needs=(), role="", city="", max_price=350, verified
     return res, sort
 
 
+PHYSICAL = ("sala", "aer_liber")                       # locuri care au nevoie de o adresă
+
+
+def place_label(s: "Specialist", key: str) -> str:
+    """Unde are loc ședința, în cuvinte, pentru atlet."""
+    if key == "online":
+        return "Online · primești linkul în Inbox"
+    if key == "domiciliu":
+        return "La domiciliul tău · stabiliți adresa în Inbox"
+    where = s.address or "locul îl stabiliți în Inbox"
+    return f"{'Sală / cabinet' if key == 'sala' else 'În aer liber'} · {where}"
+
+
 def remove_registered(sid: int) -> None:
     """Scoate din memorie un specialist al cărui cont a fost șters."""
     s = BY_ID.pop(sid, None)
@@ -316,7 +331,7 @@ def upsert_registered(row: dict) -> "Specialist":
         start=min((sch["days"][str(d)]["s"] for d in on), default=9),
         end=max((sch["days"][str(d)]["e"] for d in on), default=17), days=on or [1, 2, 3, 4, 5],
         levels=row["levels"], ages=row["ages"], style=row["style"], places=row["places"],
-        formats=row["formats"], about=row["about"], demo=False, owner=row["owner"])
+        formats=row["formats"], about=row["about"], address=row.get("address", ""), demo=False, owner=row["owner"])
     if sid in BY_ID:
         SPECIALISTS[SPECIALISTS.index(BY_ID[sid])] = s
     else:

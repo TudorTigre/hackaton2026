@@ -8,6 +8,7 @@ Tot SQL-ul din aplicație e scris cu `?` și sintaxă comună celor două; difer
 """
 import atexit
 import hashlib
+import secrets
 import json
 import os
 import re
@@ -142,7 +143,11 @@ def init_db() -> None:
         INSERT INTO meta(k, v) VALUES ('version', 0) ON CONFLICT(k) DO NOTHING;
         """)
         ensure_columns(con, [("documents", "sha256", "TEXT"), ("documents", "kind", "TEXT"),
-                             ("bookings", "status", "TEXT NOT NULL DEFAULT 'programata'")])
+                             ("bookings", "status", "TEXT NOT NULL DEFAULT 'programata'"),
+                             ("bookings", "place", "TEXT"),              # unde: sala, aer_liber, domiciliu, online
+                             ("bookings", "payment", "TEXT"),            # card (plată simulată) sau numerar
+                             ("bookings", "paid", "INTEGER NOT NULL DEFAULT 0"),
+                             ("bookings", "package", "TEXT")])           # aceeași valoare pentru cele 4 ședințe ale unui pachet
         con.execute("CREATE INDEX IF NOT EXISTS doc_hash ON documents(sha256)")
 
 
@@ -235,20 +240,56 @@ def _next_free_cached(sid, _day, _hour, _ver):
     return None
 
 
-def create_booking(owner, s: Specialist, i, h, service, price, name) -> int | None:
-    sl = slots(s, i) or []
-    if not any(x["h"] == h and not x["taken"] for x in sl):
+def create_booking(owner, s: Specialist, i, h, service, price, name, place=None, payment=None) -> int | None:
+    ids = create_bookings(owner, s, [(i, h)], service, price, name, place, payment)
+    return ids[0] if ids else None
+
+
+def create_bookings(owner, s: Specialist, picks, service, price, name, place=None, payment=None) -> list | None:
+    """Rezervă una sau mai multe ore (pachetul de 4 ședințe) într-o singură tranzacție: ori toate, ori niciuna.
+    `picks` = [(ziua, ora), ...]; fiecare oră trebuie să fie liberă și diferită de celelalte.
+    Întoarce id-urile programărilor, sau None dacă vreo oră nu mai e liberă."""
+    if len(set(picks)) != len(picks):
         return None
-    d = (today() + timedelta(days=i)).isoformat()
+    for i, h in picks:
+        if not any(x["h"] == h and not x["taken"] for x in (slots(s, i) or [])):
+            return None
+    package = secrets.token_hex(6) if len(picks) > 1 else None
+    ids = []
     try:
         with db() as con:
-            bid = con.execute(
-                "INSERT INTO bookings(owner,sid,day,hour,service,price,name,created) VALUES(?,?,?,?,?,?,?,?) RETURNING id",
-                (owner, s.id, d, h, service, price, name, now().isoformat())).fetchone()[0]
+            for n, (i, h) in enumerate(sorted(picks), 1):
+                d = (today() + timedelta(days=i)).isoformat()
+                label = f"{service} · ședința {n} din {len(picks)}" if package else service
+                ids.append(con.execute(
+                    "INSERT INTO bookings(owner,sid,day,hour,service,price,name,created,place,payment,package) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
+                    (owner, s.id, d, h, label, price, name, now().isoformat(), place, payment, package)).fetchone()[0])
             _changed(con)
-            return bid
     except IntegrityError:
-        return None                  # altcineva a luat ora între timp
+        return None                  # altcineva a luat una dintre ore între timp: nu se rezervă nimic
+    return ids
+
+
+def booking_group(owner, bid) -> list:
+    """Programarea și, dacă face parte dintr-un pachet, celelalte ședințe ale pachetului."""
+    b = get_booking(owner, bid)
+    if not b:
+        return []
+    if not b["package"]:
+        return [b]
+    with db() as con:
+        return [dict(r) for r in con.execute("SELECT * FROM bookings WHERE owner=? AND package=? ORDER BY day, hour",
+                                             (owner, b["package"]))]
+
+
+def pay(owner, bid) -> list:
+    """Plata simulată: marchează plătite programarea (sau tot pachetul). Nu se procesează bani."""
+    group = booking_group(owner, bid)
+    with db() as con:
+        for b in group:
+            con.execute("UPDATE bookings SET paid=1 WHERE owner=? AND id=? AND payment='card'", (owner, b["id"]))
+    return group
 
 
 def my_bookings(owner):

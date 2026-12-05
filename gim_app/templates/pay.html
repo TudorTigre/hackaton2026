@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Plată — GIM{% endblock %}
+{% block sec %}{{ s.sec }}{% endblock %}
+{% block body %}
+<main class="wrap"><form class="panel" method="post" action="{{ url_for('pay', bid=b.id) }}">{{ csrf_field() }}
+ <div class="ph"><div class="av">{{ s.initials }}</div><div><h2>Plată cu cardul</h2><div style="color:var(--mu)">{{ s.name }} · {{ b.service.split(' · ședința')[0] }}</div></div></div>
+ <div class="sc">
+  <div class="flash">Plată <b>simulată</b> pentru prezentare: nu se cer date de card și nu se iau bani. Într-o versiune reală, aici ar apărea pagina securizată a procesatorului de plăți.</div>
+  <table class="tt">{% for x, w in group %}<tr><td>{{ w.long }}, ora {{ '%02d' % w.hour }}:00</td><td style="text-align:right">{{ x.price }} lei</td></tr>{% endfor %}
+   <tr><td><b>Total</b></td><td style="text-align:right"><b>{{ total }} lei</b></td></tr></table>
+ </div>
+ <div class="foot"><a class="btn gh" href="{{ url_for('my_bookings') }}">Plătesc mai târziu</a><button class="btn" type="submit">Plătește {{ total }} lei</button></div>
+</form></main>
+{% endblock %}

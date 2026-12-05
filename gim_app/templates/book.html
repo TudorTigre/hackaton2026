@@ -4,25 +4,42 @@
 {% block body %}
 <main class="wrap">
  <a class="back" href="{{ url_for('profile', sid=s.id) }}">‹ Profilul lui {{ s.name }}</a>
- <form class="panel" method="post" action="{{ url_for('book', sid=s.id, zi=day, ora=hour) }}">{{ csrf_field() }}
+ <form class="panel" method="post" action="{{ url_for('book', sid=s.id) }}">{{ csrf_field() }}
+  <input type="hidden" name="svc" value="{{ svc }}"><input type="hidden" name="zi" value="{{ day }}">
+  {% if package %}<input type="hidden" name="sel" value="{{ sel_raw }}">{% elif hour is not none %}<input type="hidden" name="ora" value="{{ hour }}">{% endif %}
   <div class="ph"><div class="av">{{ s.initials }}</div><div><h2>Programare la {{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.city }}</div></div></div>
   <div class="sc">
    {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
    <h3>1. Alege serviciul</h3>
-   <div class="svc">{% for name, price in svcs %}<label><span><input type="radio" name="svc" value="{{ loop.index0 }}"{{ ' checked' if loop.index0==svc }}> {{ name }}</span><span style="white-space:nowrap">{{ price }} lei</span></label>{% endfor %}</div>
+   <div class="svc">{% for name, price in svcs %}<a class="svco{{ ' on' if loop.index0==svc }}" href="{{ url_for('book', sid=s.id, svc=loop.index0, zi=day) }}"><span><i></i> {{ name }}</span><span style="white-space:nowrap">{{ price }} lei</span></a>{% endfor %}</div>
    <h3>2. Alege ziua</h3>
-   <div class="days scroll">{% for d in days %}<a class="day{{ ' on' if d.i==day }}{{ ' dis' if not d.free }}" href="{{ url_for('book', sid=s.id, svc=svc, zi=d.i) }}"><span>{{ d.short }}</span><b>{{ d.num }}</b><span>{{ d.mon }}</span><small>{{ (d.free ~ ' libere') if d.free else ('ocupat' if d.open else 'închis') }}</small></a>{% endfor %}</div>
-   <h3>3. Alege ora · {{ day_label }}</h3>
-   <div class="slots">{% for x in slots %}{% if x.taken %}<span class="slot" aria-label="ocupat">{{ '%02d' % x.h }}:00</span>{% else %}<a class="slot{{ ' on' if x.h==hour }}" href="{{ url_for('book', sid=s.id, svc=svc, zi=day, ora=x.h) }}">{{ '%02d' % x.h }}:00</a>{% endif %}{% else %}<p>Specialistul nu lucrează în această zi.</p>{% endfor %}</div>
-   <h3>4. Numele tău</h3>
+   <div class="days scroll">{% for d in days %}<a class="day{{ ' on' if d.i==day }}{{ ' dis' if not d.free }}" href="{{ url_for('book', sid=s.id, svc=svc, zi=d.i, sel=sel_raw or none) }}"><span>{{ d.short }}</span><b>{{ d.num }}</b><span>{{ d.mon }}</span><small>{{ (d.free ~ ' libere') if d.free else ('ocupat' if d.open else 'închis') }}</small>{% if d.picked %}<em class="pk">{{ d.picked }}</em>{% endif %}</a>{% endfor %}</div>
+   <h3>3. {{ 'Alege ' ~ size ~ ' ore' if package else 'Alege ora' }} · {{ day_label }}</h3>
+   {% if package %}<p class="hint">Alege câte {{ size }} ședințe vrei, în zile sau la ore diferite. Apasă pe o oră ca s-o adaugi; apasă din nou ca s-o scoți.</p>{% endif %}
+   <div class="slots">{% for x in slots %}
+    {% if x.taken %}<span class="slot" aria-label="ocupat">{{ '%02d' % x.h }}:00</span>
+    {% elif package %}{% set on = (day, x.h) in sel %}{% if on or sel|length < size %}<a class="slot{{ ' on' if on }}" href="{{ toggle(x.h) }}">{{ '%02d' % x.h }}:00</a>{% else %}<span class="slot full" aria-label="ai ales deja {{ size }} ore">{{ '%02d' % x.h }}:00</span>{% endif %}
+    {% else %}<a class="slot{{ ' on' if x.h==hour }}" href="{{ url_for('book', sid=s.id, svc=svc, zi=day, ora=x.h) }}">{{ '%02d' % x.h }}:00</a>{% endif %}
+   {% else %}<p>Specialistul nu lucrează în această zi.</p>{% endfor %}</div>
+   {% if package %}
+   <div class="pkl"><b>Ședințele alese: {{ sel|length }} din {{ size }}</b>
+    {% for p in sel %}<span>{{ loop.index }}. {{ label(p) }} <a href="{{ url_for('book', sid=s.id, svc=svc, zi=day, sel=(sel|reject('equalto', p)|map('join', '-')|join(',')) or none) }}" aria-label="Scoate">✕</a></span>{% endfor %}</div>
+   {% endif %}
+   <h3>4. Unde</h3>
+   <div class="svc">{% for p in places %}<label><span><input type="radio" name="loc" value="{{ p }}"{{ ' checked' if loop.first }}> {{ place_label(s, p) }}</span></label>{% endfor %}</div>
+   <h3>5. Cum plătești</h3>
+   <div class="svc">{% for k, v in PAYMENTS.items() %}<label><span><input type="radio" name="plata" value="{{ k }}" required> {{ v }}</span></label>{% endfor %}</div>
+   <p class="hint" style="font-size:13px">Plata cu cardul e <b>simulată</b> în acest prototip: nu introduci date de card și nu se iau bani.</p>
+   <h3>6. Numele tău</h3>
    {% if user and user.role == 'user' %}<input class="inp" name="nume" autocomplete="name" value="{{ user.name }}" required>
    {% elif user %}<div class="flash err">Programările se fac din contul de atlet.</div>
-   {% else %}<p class="hint" style="font-size:15px">Ca să confirmi, ai nevoie de un cont de atlet: specialistul vede cine vine și îți poate scrie. <a href="{{ url_for('login', next=request.full_path) }}">Intră în cont</a> sau <a href="{{ url_for('register', rol='user') }}">fă-ți unul în 20 de secunde</a>.</p>{% endif %}
-   <p style="font-size:13px;color:var(--mu)">Primești confirmarea și un memento cu o zi înainte. Poți anula gratuit cu 12 ore înainte. Plata se face direct specialistului.</p>
+   {% else %}<p class="hint" style="font-size:15px">Ca să confirmi, ai nevoie de un cont de atlet. <a href="{{ url_for('login', next=request.full_path) }}">Intră în cont</a> sau <a href="{{ url_for('register', rol='user') }}">fă-ți unul în 20 de secunde</a>.</p>{% endif %}
+   <p style="font-size:13px;color:var(--mu)">Primești confirmarea și un memento cu o zi înainte. Poți anula gratuit până la începutul ședinței.</p>
   </div>
   <div class="foot"><a class="btn gh" href="{{ url_for('profile', sid=s.id) }}">‹ Profil</a>
-   {% if hour is not none and not user %}<a class="btn" href="{{ url_for('login', next=request.full_path) }}">Intră în cont și confirmă</a>
-   {% elif hour is not none %}<button class="btn" type="submit">Confirmă · {{ '%02d' % hour }}:00</button>{% else %}<span class="btn" style="opacity:.45">Alege o oră</span>{% endif %}</div>
+   {% if ready and not user %}<a class="btn" href="{{ url_for('login', next=request.full_path) }}">Intră în cont și confirmă</a>
+   {% elif ready %}<button class="btn" type="submit">{{ 'Confirmă pachetul · ' ~ size ~ ' ședințe' if package else 'Confirmă · ' ~ ('%02d' % hour) ~ ':00' }}</button>
+   {% else %}<span class="btn" style="opacity:.45">{{ 'Alege încă ' ~ (size - sel|length) ~ ' ore' if package else 'Alege o oră' }}</span>{% endif %}</div>
  </form>
 </main>
 {% endblock %}
