@@ -2,15 +2,15 @@
 /* VOICE: energic, clar, de încredere — o aplicație de sport care arată gata de lansare
    IDEA: tabela de start a unei săli de sport: două culori de echipă (traineri / terapeuți), carduri ca niște ecusoane
    PICTURE: căutarea însăși, cu cele două secțiuni ca doi mari comutatori ilustrați
-   COLOUR and TYPE: fundal alb-gri, turcoaz #06A2AE pentru traineri, verde #7EAF17 pentru terapeuți, galben #F5B704 pentru evidențieri; Archivo lățit pentru titluri
+   COLOUR and TYPE: fundal alb-gri, turcoaz #06A2AE pentru traineri, verde #A9CF7C pentru terapeuți, galben #F5B704 pentru evidențieri; Archivo lățit pentru titluri
    LAYOUT: bandă colorată sus, filtre în stânga pe desktop, sertar pe telefon, bară de navigare jos pe mobil */
-:root{color-scheme:light;--bg:#F7F7F7;--sf:#FFFFFF;--ln:#DDE3E6;--ink:#1D2B33;--mu:#55666F;--tr:#06A2AE;--te:#7EAF17;--yl:#F5B704;--ok:#047A84;--good:#047A84;--bad:#B3261E;--ac:var(--tr);--on-ac:#1D2B33;--ac-ink:#047A84}
+:root{color-scheme:light;--bg:#F7F7F7;--sf:#FFFFFF;--ln:#DDE3E6;--ink:#1D2B33;--mu:#55666F;--tr:#06A2AE;--te:#A9CF7C;--yl:#F5B704;--ok:#047A84;--good:#047A84;--bad:#B3261E;--ac:var(--tr);--on-ac:#1D2B33;--ac-ink:#047A84}
 /* Paleta GIM: turcoaz (antrenori), verde (terapeuți), galben (evidențieri). Pe culorile vii scriem cu text închis,
    iar textul colorat pe fundal deschis folosește nuanța mai închisă (--ac-ink), ca să se citească ușor. */
 
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
-body[data-sec=te]{--ac:var(--te);--on-ac:#1D2B33;--ac-ink:#527510}
+body[data-sec=te]{--ac:var(--te);--on-ac:#1D2B33;--ac-ink:#557A2E}
 h1,h2,h3{font-stretch:115%;line-height:1.1;margin:0;text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -292,7 +292,7 @@ span.slot{text-decoration:line-through;color:var(--mu);background:var(--sf);bord
 .pk.tr:hover{border-color:var(--tr)}.pk.te:hover{border-color:var(--te)}
 .pk b{font-size:clamp(22px,3vw,28px);font-stretch:115%;line-height:1.1}
 .pk span{font-size:16px}.pk small{color:var(--mu);font-size:13.5px}
-.pk em{font-style:normal;font-weight:700;margin-top:4px}.pk.tr em{color:#047A84}.pk.te em{color:#527510}
+.pk em{font-style:normal;font-weight:700;margin-top:4px}.pk.tr em{color:#047A84}.pk.te em{color:#557A2E}
 .skip{margin:22px 0 40px;color:var(--mu)}.skip a{color:inherit;font-weight:600}
 .crumb{color:var(--mu);font-size:14px;margin:0 0 6px}.crumb a{color:inherit}
 @media(max-width:640px){.pick{grid-template-columns:minmax(0,1fr)}}
