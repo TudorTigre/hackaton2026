@@ -1,14 +1,15 @@
 """Teste: python tests/test_app.py   (sau python -m pytest tests)"""
-import io, os, re, sys, tempfile
+import io, json, os, re, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+os.environ["GIM_DEMO"] = "1"                # testele folosesc conturile demo
 import store
 store.DB_PATH = Path(tempfile.mkdtemp()) / "test.db"
 import accounts, assistant, data, geo, inbox, matching, nlu, ranking, security
 from werkzeug.datastructures import MultiDict
 import app as app_module
 from app import app
-from data import SPECIALISTS
+from data import BY_ID, SPECIALISTS
 from search_engine import INDEX
 from textutil import damerau
 
@@ -93,7 +94,7 @@ def test_file_kind_and_hash():
     assert store.add_document("b", "v.pdf", b"MZ virus").startswith("Respins")
 
 
-def login(c, email, pw=accounts.DEMO_PASSWORD):
+def login(c, email, pw=accounts.demo_password()):
     app_module.LOGIN_LIMIT.state.clear()     # testele vin toate de la aceeași adresă; limita de login are testul ei
     r = c.post("/login", data={"email": email, "password": pw})
     assert r.status_code == 302, r.get_data(as_text=True)[:200]
@@ -108,7 +109,7 @@ def test_login_required():
     assert "next=/specialist/1" in c.get("/specialist/1").location.replace("%2F", "/")   # revii unde voiai
     assert c.get("/api/specialisti").status_code == 401
     assert c.get("/login").status_code == 200 and c.get("/cont-nou").status_code == 200
-    r = c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.DEMO_PASSWORD, "next": "/specialist/1"})
+    r = c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password(), "next": "/specialist/1"})
     assert r.location.endswith("/specialist/1")
 
 
@@ -174,7 +175,7 @@ def test_inbox_and_notifications():
     athlete, coach = app.test_client(), app.test_client()
     login(athlete, "atlet@gim.ro")
     login(coach, "antrenor@gim.ro")
-    spec_id = accounts.authenticate("antrenor@gim.ro", accounts.DEMO_PASSWORD)["spec_id"]
+    spec_id = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())["spec_id"]
     r = athlete.post(f"/specialist/{spec_id}/mesaj", data={"body": "Bună! Lucrați și cu începători?"})
     assert r.status_code == 302 and "/inbox/" in r.location
     cid = int(r.location.split("/inbox/")[1].split("#")[0])
@@ -291,8 +292,8 @@ def test_csrf():
         c = app.test_client()
         app_module.LOGIN_LIMIT.state.clear()
         token = re.search(r'name="csrf" value="([^"]+)"', c.get("/login").get_data(as_text=True)).group(1)
-        assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.DEMO_PASSWORD}).status_code == 400
-        assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.DEMO_PASSWORD,
+        assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password()}).status_code == 400
+        assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password(),
                                       "csrf": token}).status_code == 302
         assert c.post("/asistent", data={"q": "salut"}).status_code == 400          # fără token: respins
         page = c.get("/asistent").get_data(as_text=True)
@@ -300,6 +301,31 @@ def test_csrf():
         assert c.post("/asistent", data={"q": "salut", "csrf": token}).status_code == 302
     finally:
         app.config["CSRF_DISABLED"] = True
+
+
+def test_demo_accounts_off_by_default():
+    old = dict(os.environ)
+    try:
+        os.environ.pop("GIM_DEMO", None)
+        assert not accounts.demo_enabled()                  # implicit oprite
+        os.environ["GIM_DEMO"] = "1"; os.environ["VERCEL"] = "1"
+        assert not accounts.demo_enabled()                  # online nu pornesc niciodată
+    finally:
+        os.environ.clear(); os.environ.update(old)
+
+
+def test_sync_between_instances():
+    """O altă copie a aplicației (pe Vercel) salvează un specialist direct în baza de date: îl vedem și aici."""
+    profile = {"sec": "tr", "dom": "Fitness", "name": "Ioana Sincron", "city": "Cluj-Napoca", "role": "Personal trainer",
+               "price": 120, "years": 3, "needs": ["s"], "levels": ["incepator"], "ages": ["adulti"], "style": "bland",
+               "places": ["sala"], "formats": ["individual"], "about": "Test.", "schedule": store.get_schedule("x")}
+    with store.db() as con:
+        pid = con.execute("INSERT INTO pros(owner,data,created) VALUES(?,?,?) RETURNING id",
+                          ("u-alta-copie", json.dumps(profile), store.now().isoformat())).fetchone()[0]
+        con.execute("UPDATE meta SET v = v + 1 WHERE k='version'")
+    assert 100000 + pid not in BY_ID
+    app_module.sync_shared_state()
+    assert BY_ID[100000 + pid].name == "Ioana Sincron"
 
 
 if __name__ == "__main__":

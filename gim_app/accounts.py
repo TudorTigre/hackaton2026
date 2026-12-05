@@ -7,7 +7,6 @@
 """
 import os
 import secrets
-import sqlite3
 from functools import wraps
 
 from flask import abort, g, redirect, request, session, url_for
@@ -41,10 +40,10 @@ def create_user(email, password, role, name) -> int | None:
     try:
         with store.db() as con:
             return con.execute(
-                "INSERT INTO users(email,pw_hash,role,name,created) VALUES(?,?,?,?,?)",
+                "INSERT INTO users(email,pw_hash,role,name,created) VALUES(?,?,?,?,?) RETURNING id",
                 (normalize_email(email), generate_password_hash(password), role, name.strip()[:60],
-                 store.now().isoformat())).lastrowid
-    except sqlite3.IntegrityError:
+                 store.now().isoformat())).fetchone()[0]
+    except store.IntegrityError:
         return None                                    # email deja folosit
 
 
@@ -146,18 +145,26 @@ def role_required(*roles):
 
 
 # ---------- conturi demo pentru prezentare ----------
+# Oprite implicit: pe un site public, conturi cu parolă cunoscută (mai ales cel de admin) ar fi o breșă.
+# Pornire doar pe calculator, pentru prezentare: GIM_DEMO=1 (parola din GIM_DEMO_PASSWORD).
 
-DEMO_PASSWORD = os.environ.get("GIM_DEMO_PASSWORD", "gim12345")
 DEMO_ACCOUNTS = [("atlet@gim.ro", "user", "Maria Ionescu"), ("antrenor@gim.ro", "specialist", "Andrei Popescu"),
                  ("admin@gim.ro", "admin", "Echipa GIM")]
 
 
+def demo_enabled() -> bool:
+    return os.environ.get("GIM_DEMO") == "1" and not os.environ.get("VERCEL")
+
+
+def demo_password() -> str:
+    return os.environ.get("GIM_DEMO_PASSWORD", "gim12345")
+
+
 def seed_demo(register_pro) -> None:
-    """Creează conturile demo o singură dată. `register_pro` creează profilul public al antrenorului demo.
-    Dezactivare în producție: GIM_DEMO=0."""
-    if os.environ.get("GIM_DEMO", "1") == "0":
+    """Creează conturile demo o singură dată. `register_pro` creează profilul public al antrenorului demo."""
+    if not demo_enabled():
         return
     for email, role, name in DEMO_ACCOUNTS:
-        uid = create_user(email, DEMO_PASSWORD, role, name)
+        uid = create_user(email, demo_password(), role, name)
         if uid and role == "specialist":
             register_pro(uid)

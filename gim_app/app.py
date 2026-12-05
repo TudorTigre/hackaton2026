@@ -27,7 +27,11 @@ from data import (AGES, BY_ID, CITIES, DAY_LONG, DAY_SHORT, FORMATS, LEVELS, MON
                   SPECIALISTS, STYLES, TIMES, all_roles)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("GIM_SECRET_KEY") or secrets.token_hex(32)
+app.secret_key = os.environ.get("GIM_SECRET_KEY")
+if not app.secret_key:
+    if os.environ.get("VERCEL"):                       # online, o cheie aleasă la întâmplare la fiecare pornire ar deloga utilizatorii
+        raise RuntimeError("Lipsește GIM_SECRET_KEY în setările Vercel (Environment Variables).")
+    app.secret_key = secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(days=180),
@@ -54,6 +58,19 @@ def _register_demo_pro(uid: int) -> None:
 
 accounts.seed_demo(_register_demo_pro)
 search_engine.rebuild()
+_seen_version = [store.shared_version()]
+
+
+def sync_shared_state() -> None:
+    """Pe Vercel rulează mai multe copii ale aplicației. Dacă alta a salvat un specialist sau o programare,
+    reîncărcăm specialiștii din baza de date și golim cache-ul orelor libere (o interogare mică pe cerere)."""
+    v = store.shared_version()
+    if v != _seen_version[0]:
+        for row in store.load_pros():
+            data.upsert_registered(row)
+        search_engine.rebuild()
+        store._version[0] += 1
+        _seen_version[0] = v
 
 
 PUBLIC = {"login", "register", "static"}               # singurele pagini disponibile fără cont
@@ -62,6 +79,8 @@ PUBLIC = {"login", "register", "static"}               # singurele pagini dispon
 @app.before_request
 def protect():
     request.started = time.perf_counter()
+    if request.endpoint != "static":
+        sync_shared_state()
     if request.method == "POST" and not request.path.startswith("/api/") and not app.config.get("CSRF_DISABLED"):
         security.check_csrf()
     if request.endpoint not in PUBLIC and not accounts.current_user():
@@ -450,8 +469,8 @@ def login():
                 accounts.login(user)
                 return redirect(nxt or url_for(accounts.HOME[user["role"]]))
     return render_template("login.html", error=error, nxt=nxt, email=request.form.get("email", ""), view="cont",
-                           demo=accounts.DEMO_ACCOUNTS if os.environ.get("GIM_DEMO", "1") != "0" else [],
-                           demo_pw=accounts.DEMO_PASSWORD), (401 if error else 200)
+                           demo=accounts.DEMO_ACCOUNTS if accounts.demo_enabled() else [],
+                           demo_pw=accounts.demo_password()), (401 if error else 200)
 
 
 @app.route("/cont-nou", methods=["GET", "POST"])

@@ -266,7 +266,7 @@ Un singur ecran de login, trei tipuri de cont: **Atlet** (user), **Specialist** 
 - **Limită de încercări:** 8 încercări de login, apoi una la 10 secunde. Am refolosit token bucket-ul.
 - **Același timp de răspuns** pentru email inexistent și pentru parolă greșită, ca un atacator să nu afle ce emailuri au cont.
 - **Suspendare:** adminul poate suspenda un cont. Sesiunile lui active se închid la următoarea cerere.
-- **Conturi demo** pentru prezentare: `atlet@gim.ro`, `antrenor@gim.ro`, `admin@gim.ro`, cu parola `gim12345`. Se dezactivează în producție cu `GIM_DEMO=0`.
+- **Conturi demo** pentru prezentare: `atlet@gim.ro`, `antrenor@gim.ro`, `admin@gim.ro`, cu parola `gim12345`. Sunt oprite implicit și nu pornesc niciodată pe Vercel; pe calculator se pornesc cu `GIM_DEMO=1`.
 
 **Panoul de admin** are coada de verificare a documentelor (cu tipul real al fișierului și amprenta SHA-256), aprobare sau respingere și lista conturilor cu suspendare. Aprobarea unui document dă profilului insigna „Verificat” și îl anunță pe specialist.
 

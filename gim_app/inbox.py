@@ -93,7 +93,8 @@ def side_of(user) -> str:
 def get_or_create(user_id, spec_id) -> int:
     now = store.now().isoformat()
     with store.db() as con:
-        con.execute("INSERT OR IGNORE INTO conversations(user_id,spec_id,created,updated) VALUES(?,?,?,?)",
+        con.execute("INSERT INTO conversations(user_id,spec_id,created,updated) VALUES(?,?,?,?) "
+                    "ON CONFLICT(user_id, spec_id) DO NOTHING",
                     (user_id, spec_id, now, now))
         return con.execute("SELECT id FROM conversations WHERE user_id=? AND spec_id=?", (user_id, spec_id)).fetchone()[0]
 
