@@ -94,7 +94,7 @@ def test_file_kind_and_hash():
     assert store.add_document("a", "d.pdf", b"%PDF-1.7 same") == "În verificare · ~48 h"
     assert store.add_document("a", "d.pdf", b"%PDF-1.7 same") == "Deja încărcat"
     assert store.add_document("b", "x.pdf", b"%PDF-1.7 same").startswith("Semnalat")
-    assert store.add_document("b", "v.pdf", b"MZ virus").startswith("Respins")
+    assert store.add_document("b", "v.pdf", b"MZ\x90\x00\x03\x00\x00\x00 virus").startswith("Respins")
 
 
 def login(c, email, pw=accounts.demo_password()):
@@ -722,6 +722,49 @@ def test_survey_from_sentence_gemini(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: _FakeGemini({"sec": "xx", "dom": "Hacking", "goals": "p"}))
     a, src = llm.survey_from_text(text)                                       # valori necunoscute: ignorate
     assert a["sec"] == "tr" and a["dom"] == "" and a["goals"] == []
+
+
+def _zip(files):
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_more_document_types():
+    k = store.file_kind
+    assert k(b"\n\n%PDF-1.4 scanat") == "PDF"                                   # PDF cu octeți înainte
+    assert k("Diplomă de antrenor\nNr. 123/2020".encode()) == "TXT"
+    assert k(b"{\\rtf1\\ansi diploma}") == "RTF"
+    assert k(_zip({"word/document.xml": "<w/>", "[Content_Types].xml": "<x/>"})) == "DOCX"
+    assert k(_zip({"mimetype": "application/vnd.oasis.opendocument.text", "content.xml": "<x/>"})) == "ODT"
+    assert k(_zip({"word/document.xml": "<w/>", "word/vbaProject.bin": "macro"})) is None   # Word cu macro-uri
+    assert k(_zip({"virus.exe": "MZ"})) is None and k(b"\x00\x01\x02binar") is None
+
+
+def test_documents_are_saved_and_viewable():
+    coach, other, admin = app.test_client(), app.test_client(), app.test_client()
+    coach.post("/cont-nou?rol=specialist", data={"name": "Vera Diploma", "email": "vera@test.ro", "password": "parolabuna1", **AGREE})
+    text = "Certificat de instructor fitness, seria A nr. 77".encode()
+    r = coach.post("/specialisti/documente", data=dict(PRO_FORM, name="Vera Diploma", doc=(io.BytesIO(text), "certificat.txt")),
+                   content_type="multipart/form-data")
+    assert "În verificare" in unquote_plus(r.location)
+    doc = next(d for d in store.all_documents() if d["title"] == "certificat.txt")
+    assert doc["saved"] and doc["kind"] == "TXT"
+    f = coach.get(f"/documente/{doc['id']}")                                    # specialistul își vede documentul
+    assert f.status_code == 200 and f.data == text and "sandbox" in f.headers["Content-Security-Policy"]
+    login(admin, "admin@gim.ro")
+    assert f"/documente/{doc['id']}" in admin.get("/admin").get_data(as_text=True)      # adminul îl deschide din coadă
+    assert admin.get(f"/documente/{doc['id']}").data == text
+    other.post("/cont-nou?rol=specialist", data={"name": "Alt Spec", "email": "altspec@test.ro", "password": "parolabuna1", **AGREE})
+    assert other.get(f"/documente/{doc['id']}").status_code == 404              # alt specialist nu-l vede
+    athlete = app.test_client()
+    login(athlete, "atlet@gim.ro")
+    assert athlete.get(f"/documente/{doc['id']}").status_code == 403
+    coach.post("/cont/sterge", data={"password": "parolabuna1"})                # ștergerea contului șterge și fișierul
+    assert store.document_file(doc["id"]) is None
 
 
 def test_zz_demo_accounts_removed_when_demo_off():

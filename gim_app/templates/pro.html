@@ -48,12 +48,12 @@
    {% macro step(n, done, current, title, text) %}<li class="{{ 'd' if done else 'c' if current }}"><i>{{ '✓' if done else n }}</i><div><b>{{ title }}</b><span>{{ text }}</span></div></li>{% endmacro %}
    <ol class="steps">
     {{ step(1, verify.profile, not verify.profile, 'Profil completat', 'Numele, sportul, orașul și prețul') }}
-    {{ step(2, verify.uploaded, verify.profile and not verify.uploaded, 'Documente trimise', 'Diplome, licențe, certificate de curs (PDF, JPG, PNG, max. 4 MB)') }}
+    {{ step(2, verify.uploaded, verify.profile and not verify.uploaded, 'Documente trimise', 'Diplome, licențe, certificate de curs (PDF, poze, Word DOCX, ODT, RTF sau TXT; max. 4 MB în total)') }}
     {{ step(3, verify.approved, verify.pending and not verify.approved, 'Verificare de către echipa GIM', 'în curs, de obicei ~48 h' if verify.pending and not verify.approved else 'Confirmăm fiecare document') }}
     {{ step(4, verify.verified, verify.approved and not verify.verified, 'Insigna „Verificat”', 'Apare pe profil și te urcă în căutări') }}
    </ol>
    <div style="display:grid;gap:8px">
-    <input type="file" name="doc" form="profil" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp" class="inp" style="padding:10px" aria-label="Documente">
+    <input type="file" name="doc" form="profil" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,.docx,.odt,.rtf,.txt" class="inp" style="padding:10px" aria-label="Documente">
     <button class="btn" type="submit" form="profil" formaction="{{ url_for('upload') }}">＋ Trimite la verificare</button>
     <p style="font-size:13px;color:var(--mu);margin:0">Butonul salvează și profilul de mai sus, ca să nu se piardă nimic. Verificăm tipul real al fișierului și amprenta lui SHA-256: aceeași diplomă pe două conturi e semnalată automat.</p>
    </div>
