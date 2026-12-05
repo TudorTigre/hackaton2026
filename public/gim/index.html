@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GIM — Get in Motion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: energic, clar, de încredere — o aplicație de sport care arată gata de lansare
+   IDEA: tabela de start a unei săli de sport: două culori de echipă (traineri / terapeuți), carduri ca niște ecusoane
+   PICTURE: căutarea însăși, cu cele două secțiuni ca doi mari comutatori ilustrați
+   COLOUR and TYPE: alb + negru, portocaliu-tartan pentru traineri, turcoaz pentru terapeuți, albastru doar pentru „verificat”; Archivo lățit pentru titluri
+   LAYOUT: bandă colorată sus, filtre în stânga pe desktop, sertar pe telefon, bară de navigare jos pe mobil */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1114);--sf:light-dark(#f3f3f1,#181b20);--ln:light-dark(#e2e2de,#2a2e35);--ink:light-dark(#121417,#eef0f3);--mu:light-dark(#5b6068,#a3a9b3);--tr:light-dark(#e8400f,#ff6a3d);--te:light-dark(#00826f,#2cc4ad);--ok:light-dark(#1556e0,#6aa5ff);--ac:var(--tr)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+body[data-sec=te]{--ac:var(--te)}
+h1,h2,h3{font-stretch:115%;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.vb{color:var(--ok);flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-sec="tr">
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--ln)}
+.top .wrap{display:flex;align-items:center;gap:16px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-stretch:120%;font-size:21px;text-decoration:none;color:var(--ink);margin-right:auto}
+.logo span{display:flex;flex-direction:column;line-height:1}.logo small{font-size:10.5px;font-weight:600;font-stretch:100%;color:var(--mu);margin-top:3px}
+.logo i{width:30px;height:30px;border-radius:9px;background:var(--ac);display:grid;place-items:center;transition:background .3s}
+.nav{display:flex;gap:4px}
+.nav button{border:0;background:none;padding:10px 14px;border-radius:10px;font-weight:600;color:var(--mu);display:flex;align-items:center;gap:8px;min-height:44px}
+.nav button.on{color:var(--ink);background:var(--sf)}
+.nav svg{width:20px;height:20px}
+.nav .n{background:var(--ac);color:#fff;border-radius:99px;font-size:12px;padding:0 7px;line-height:20px}
+@media(max-width:760px){
+ .nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--ln);padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;z-index:30}
+ .nav button{flex-direction:column;gap:2px;font-size:12px;padding:6px 8px;flex:1}
+ body{padding-bottom:76px}
+}
+</style>
+<header class="top"><div class="wrap">
+ <a class="logo" href="#cauta"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M4 12h3l3-7 4 14 3-7h3"/></svg></i><span>GIM<small>Get in Motion</small></span></a>
+ <nav class="nav" aria-label="Navigare">
+  <button data-v="cauta" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Caută</button>
+  <button data-v="programari"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Programări <b class="n" id="nb" hidden></b></span></button>
+  <button data-v="specialisti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Sunt specialist</button>
+ </nav>
+</div></header>
+
+<style>
+.hero{background:var(--ac);color:#fff;transition:background .3s}
+.hero .wrap{padding-top:clamp(22px,4vw,44px);padding-bottom:clamp(22px,4vw,40px)}
+.hero h1{font-size:clamp(28px,4.4vw,46px);font-weight:800;max-width:20ch}
+.hero p{margin:10px 0 22px;font-size:17px;opacity:.92;max-width:58ch}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px}
+.seg button{display:flex;align-items:center;gap:14px;text-align:left;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:18px;padding:14px 16px;min-height:84px;transition:.2s}
+.seg button.on{background:#fff;color:#121417;border-color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.seg svg{width:52px;height:52px;flex:none}
+.seg b{display:block;font-size:20px;font-stretch:115%}
+.seg small{font-size:13px;opacity:.8}
+.ask{display:flex;align-items:center;gap:12px;margin-top:14px;max-width:760px;width:100%;text-align:left;border:0;border-radius:16px;background:#121417;color:#fff;padding:14px 16px;font-size:15px;min-height:56px}.ask svg{flex:none}.ask b{font-stretch:110%}
+.trust{display:flex;gap:10px 26px;flex-wrap:wrap;margin-top:20px;font-size:14px;font-weight:600}
+.trust span{display:flex;gap:7px;align-items:center}
+@media(max-width:520px){.seg button{flex-direction:column;align-items:flex-start;gap:6px}.seg svg{width:40px;height:40px}.seg b{font-size:18px}}
+</style>
+<main id="v-cauta">
+<section class="hero"><div class="wrap">
+ <h1 id="ht">Antrenorul potrivit, verificat, programat în câteva secunde.</h1>
+ <p id="hp">Alegi sportul și obiectivul, vezi diplomele și recenziile, apoi îți rezervi singur ora liberă. Fără apeluri, fără mesaje.</p>
+ <div class="seg" role="tablist">
+  <button data-s="tr" class="on" role="tab"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="#e8400f"/><circle cx="26" cy="26" r="13" fill="#fff"/><path d="M26 17l5 3.6-1.9 6h-6.2l-1.9-6z" fill="#121417"/><path d="M26 13v4M39 26h-4M13 26h4M33 36l-3-3M19 36l3-3" stroke="#121417" stroke-width="2"/></svg><span><b>Traineri</b><small id="c-tr"></small></span></button>
+  <button data-s="te" role="tab"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="#00826f"/><path d="M26 38s-12-7-12-15a6.5 6.5 0 0 1 12-3.4A6.5 6.5 0 0 1 38 23c0 8-12 15-12 15z" fill="#fff"/><path d="M20 25h4l2-4 3 7 2-3h3" fill="none" stroke="#00826f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Terapeuți</b><small id="c-te"></small></span></button>
+ </div>
+ <button class="ask" data-chat><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg><span><b>Nu știi pe cine să alegi?</b> Răspunde la 4 întrebări și asistentul GIM te trimite la specialistul potrivit.</span></button>
+ <div class="trust">
+  <span><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.6 2.2 3.4-.4.9 3.3 3 1.7-1.3 3.2 1.3 3.2-3 1.7-.9 3.3-3.4-.4L12 22l-2.6-2.2-3.4.4-.9-3.3-3-1.7 1.3-3.2-1.3-3.2 3-1.7.9-3.3 3.4.4z"/></svg>Diplome verificate la emitent</span>
+  <span>✓ Premii confirmate din surse oficiale</span>
+  <span>✓ Recenzii doar după ședințe reale</span>
+ </div>
+</div></section>
+
+<style>
+.doms{display:flex;gap:8px;padding:18px 0 4px}
+.chip{flex:none;border:1.5px solid var(--ln);background:var(--bg);border-radius:99px;padding:9px 15px;font-weight:600;font-size:15px;min-height:44px;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:28px;padding:18px 0 60px;align-items:start}
+.flt{position:sticky;top:84px;display:grid;gap:18px;background:var(--sf);border-radius:18px;padding:18px}
+.flt label,.flt .lb{font-size:13px;font-weight:700;color:var(--mu);display:block;margin-bottom:6px}
+.flt select,.flt input[type=search]{width:100%;height:46px;border:1.5px solid var(--ln);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px}
+.needs{display:flex;flex-wrap:wrap;gap:6px}
+.needs .chip{padding:7px 12px;font-size:14px;min-height:38px}
+.needs .chip.on{background:var(--ac);border-color:var(--ac);color:#fff}
+input[type=range]{width:100%;accent-color:var(--ac);height:30px}
+.tg{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;min-height:44px}
+.tg input{width:22px;height:22px;accent-color:var(--ok)}
+.fbtn{display:none}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.rh h2{font-size:22px}
+.rh select{height:44px;border:1.5px solid var(--ln);border-radius:12px;background:var(--bg);padding:0 10px}
+@media(max-width:900px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .flt{position:static;display:none}.flt.open{display:grid}
+ .fbtn{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ln);background:var(--bg);border-radius:12px;padding:0 14px;height:44px;font-weight:700}
+}
+</style>
+<div class="wrap">
+ <div class="doms scroll" id="doms"></div>
+ <div class="grid">
+  <aside class="flt" id="flt">
+   <div><label for="q">Caută</label><input type="search" id="q" placeholder="Nume sau specializare"></div>
+   <div><span class="lb">Ce urmărești?</span><div class="needs" id="needs"></div></div>
+   <div><label for="role">Tip de specialist</label><select id="role"></select></div>
+   <div><label for="city">Oraș</label><select id="city"></select></div>
+   <div><label for="max">Buget: <span id="maxv"></span></label><input type="range" id="max" min="60" max="350" step="10" value="350"></div>
+   <label class="tg"><input type="checkbox" id="ver"> Doar profiluri verificate</label>
+   <button class="chip" id="reset">Resetează filtrele</button>
+  </aside>
+  <section>
+   <div class="rh"><h2 id="cnt"></h2>
+    <div style="display:flex;gap:8px"><button class="fbtn" id="fbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtre</button>
+    <select id="sort" aria-label="Sortare"><option value="rec">Recomandați</option><option value="soon">Primul loc liber</option><option value="price">Preț crescător</option><option value="rate">Cele mai bune note</option></select></div>
+   </div>
+   <div id="list"></div>
+   <p style="font-size:13px;color:var(--mu);margin-top:18px">Specialiștii, diplomele și recenziile din acest prototip sunt fictive, folosite ca date demonstrative.</p>
+  </section>
+ </div>
+</div>
+</main>
+
+<style>
+#list{display:grid;gap:12px}
+.card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px;border:1.5px solid var(--ln);border-radius:18px;background:var(--bg);cursor:pointer;transition:border-color .15s,transform .15s}
+.card:hover{border-color:var(--ac);transform:translateY(-1px)}
+.av{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;font-weight:800;font-size:22px;color:#fff;font-stretch:115%;background:linear-gradient(140deg,var(--ac),color-mix(in srgb,var(--ac) 55%,#000))}
+.card h3{font-size:18px;display:flex;align-items:center;gap:6px}
+.role{margin:2px 0 4px;color:var(--mu);font-size:15px}
+.meta{font-size:14px;display:flex;gap:12px;flex-wrap:wrap}
+.meta .st{font-weight:700}.meta .st::before{content:"★ ";color:#f5a300}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:12.5px;font-weight:600;background:var(--sf);border-radius:8px;padding:3px 8px}
+.pend{color:var(--mu);font-size:12.5px;font-weight:600;border:1px dashed var(--ln);border-radius:8px;padding:2px 7px}
+.cp{text-align:right;display:grid;gap:4px;justify-items:end}
+.cp b{font-size:21px;font-stretch:112%;white-space:nowrap}.cp b small{font-size:13px;font-weight:500;color:var(--mu)}
+.nx{font-size:13px;font-weight:700;color:var(--ac);white-space:nowrap}
+.btn{border:0;background:var(--ac);color:#fff;font-weight:700;border-radius:12px;padding:0 18px;min-height:44px;transition:filter .15s}
+.btn:hover{filter:brightness(1.08)}
+.btn.gh{background:var(--sf);color:var(--ink)}
+.empty{text-align:center;padding:48px 16px;border:1.5px dashed var(--ln);border-radius:18px;color:var(--mu)}
+@media(max-width:600px){.card{grid-template-columns:52px minmax(0,1fr);gap:12px}.av{width:52px;height:52px;font-size:18px;border-radius:14px}.cp{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;text-align:left;border-top:1px solid var(--ln);padding-top:12px}.cp .btn{display:none}}
+</style>
+
+<style>
+.page{padding:clamp(24px,4vw,48px) 0 60px}
+.page h1{font-size:clamp(28px,4vw,40px);font-weight:800}
+.page>.wrap>p.lead{color:var(--mu);margin:8px 0 26px;max-width:62ch}
+.bk{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:16px;align-items:center;border:1.5px solid var(--ln);border-radius:18px;padding:14px 16px;margin-bottom:10px}
+.dt{background:var(--sf);border-radius:14px;text-align:center;padding:8px 4px;line-height:1.15}
+.dt b{display:block;font-size:24px;font-stretch:115%}.dt span{font-size:12.5px;color:var(--mu);font-weight:600}
+.bk h3{font-size:17px}.bk p{margin:2px 0 0;color:var(--mu);font-size:14px}
+.ok{display:inline-flex;gap:6px;align-items:center;color:var(--te);font-weight:700;font-size:13px}
+@media(max-width:520px){.bk{grid-template-columns:64px minmax(0,1fr)}.bk .btn{grid-column:1/-1}}
+</style>
+<main id="v-programari" class="page" hidden><div class="wrap">
+ <h1>Programările mele</h1>
+ <p class="lead">Toate rezervările tale, confirmate automat. Specialistul primește notificarea în programul lui de lucru, nu după ore.</p>
+ <div id="mylist"></div>
+</div></main>
+
+<style>
+.pro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.box{border:1.5px solid var(--ln);border-radius:20px;padding:20px}
+.box h2{font-size:20px;margin-bottom:4px}.box>p{color:var(--mu);font-size:14.5px;margin:0 0 16px}
+.wide{grid-column:1/-1}
+.steps{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding-bottom:16px;position:relative}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:15px;top:32px;bottom:2px;width:2px;background:var(--ln)}
+.steps i{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:14px;background:var(--sf);color:var(--mu);z-index:1}
+.steps .d i{background:var(--te);color:#fff}.steps .c i{background:var(--ok);color:#fff}
+.steps b{display:block}.steps span{font-size:14px;color:var(--mu)}
+.docs{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.docs li{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--sf);border-radius:12px;padding:10px 12px;font-size:14.5px}
+.docs em{font-style:normal;font-size:12.5px;font-weight:700;white-space:nowrap}
+.up{display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--ln);border-radius:14px;padding:14px;font-weight:700;cursor:pointer;min-height:52px}
+.up input{position:absolute;opacity:0;width:1px;height:1px}
+.sch{display:grid;gap:6px}
+.dr{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.dr label{display:flex;gap:8px;align-items:center;font-weight:600;min-height:44px}
+.dr input{width:20px;height:20px;accent-color:var(--ac)}
+.dr select,.ps select{height:42px;border:1.5px solid var(--ln);border-radius:10px;background:var(--bg);padding:0 8px;width:100%}
+.dr.off select{opacity:.35}
+.ps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.ps label{font-size:13px;font-weight:700;color:var(--mu)}
+.sum{margin-top:14px;background:var(--sf);border-radius:14px;padding:12px 14px;font-size:15px}
+.sum b{font-size:20px;font-stretch:112%}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kp div{background:var(--sf);border-radius:14px;padding:12px}
+.kp b{display:block;font-size:clamp(24px,3vw,30px);font-stretch:115%;line-height:1.1}
+.kp span{font-size:13px;color:var(--mu)}
+@media(max-width:860px){.pro{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.dr{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr)}}
+</style>
+<main id="v-specialisti" class="page" hidden><div class="wrap">
+ <h1>Panoul specialistului</h1>
+ <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision. Clienții îți plătesc ședința direct ție. Exemplu pentru un trainer fictiv: Andrei Popescu, fitness, București.</p>
+ <div class="pro">
+  <div class="box">
+   <h2>Verificarea profilului</h2><p>Fiecare document e confirmat direct cu instituția care l-a emis.</p>
+   <ol class="steps">
+    <li class="d"><i>✓</i><div><b>Documente încărcate</b><span>Diplome, licențe, certificate de curs</span></div></li>
+    <li class="d"><i>✓</i><div><b>Confirmare la emitent</b><span>Facultăți, federații, colegii profesionale</span></div></li>
+    <li class="c"><i>3</i><div><b>Premii și rezultate</b><span>Verificate în rezultate oficiale · în curs</span></div></li>
+    <li><i>4</i><div><b>Insigna „Verificat”</b><span>Apare pe profil și te urcă în căutări</span></div></li>
+   </ol>
+   <label class="up"><input type="file" id="file" multiple accept=".pdf,.jpg,.jpeg,.png">＋ Adaugă diplomă, curs sau premiu</label>
+   <ul class="docs" id="docs"></ul>
+  </div>
+  <div class="box">
+   <h2>Clienți noi, fără promovare</h2><p>Ultimele 30 de zile (date demonstrative).</p>
+   <div class="kp"><div><b>1.284</b><span>vizualizări profil</span></div><div><b>46</b><span>programări</span></div><div><b>19</b><span>clienți noi</span></div></div>
+   <h2 style="font-size:17px;margin:20px 0 10px">Următoarele programări</h2>
+   <div id="prob"></div>
+  </div>
+  <div class="box wide">
+   <h2>Programul tău de lucru</h2><p>Îl setezi o singură dată. Clienții văd doar orele libere și se programează singuri.</p>
+   <div class="sch" id="sch"></div>
+   <div class="ps">
+    <div><label for="dur">Durata ședinței</label><select id="dur"><option value="45">45 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select></div>
+    <div><label for="pau">Pauză între clienți</label><select id="pau"><option value="0">Fără</option><option value="10">10 min</option><option value="15" selected>15 min</option></select></div>
+   </div>
+   <label class="tg" style="margin-top:10px"><input type="checkbox" id="quiet" checked> Fără mesaje sau notificări în afara programului</label>
+   <label class="tg"><input type="checkbox" checked> Confirmă automat programările</label>
+   <div class="sum" id="sum"></div>
+   <button class="btn" id="save" style="margin-top:14px">Salvează programul</button>
+  </div>
+ </div>
+</div></main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,12,15,.55);z-index:50;display:grid;place-items:center;padding:20px}
+.ov[hidden]{display:none}
+.sh{background:var(--bg);width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:24px;position:relative;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:var(--sf);font-size:24px;z-index:2}
+.ph{padding:24px 24px 18px;display:grid;grid-template-columns:80px minmax(0,1fr);gap:16px;align-items:center;border-bottom:1px solid var(--ln)}
+.ph .av{width:80px;height:80px;font-size:28px;border-radius:22px}
+.ph h2{font-size:clamp(22px,3vw,28px);padding-right:44px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);border-radius:8px;padding:3px 9px;margin-top:6px}
+.badge.p{color:var(--mu);background:var(--sf)}
+.qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:16px 24px}
+.qs div{background:var(--sf);border-radius:12px;padding:10px;text-align:center}
+.qs b{display:block;font-size:19px;font-stretch:112%;white-space:nowrap}.qs span{font-size:12.5px;color:var(--mu)}
+.sc{padding:6px 24px 14px}
+.sc h3{font-size:17px;margin:12px 0 10px;display:flex;align-items:center;gap:8px}
+.cr{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cr li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;border:1.5px solid var(--ln);border-radius:12px;padding:10px 12px}
+.cr b{font-size:15px}.cr span{font-size:13px;color:var(--mu)}
+.cr em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--ok);grid-row:1/3;grid-column:2;align-self:center;white-space:nowrap}
+.cr em.p{color:var(--mu)}
+.how{background:var(--sf);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mu);margin-top:10px}
+.rv{border-bottom:1px solid var(--ln);padding:12px 0}.rv:last-child{border:0}
+.rv p{margin:4px 0 0;font-size:15px}
+.rv .w{font-size:13px;color:var(--mu)}
+.foot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--ln);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.foot b{font-size:20px;font-stretch:112%}
+.svc{display:grid;gap:8px}
+.svc label{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--ln);border-radius:14px;padding:12px 14px;cursor:pointer;font-weight:600;min-height:52px}
+.svc label:has(input:checked){border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,transparent)}
+.svc input{accent-color:var(--ac);width:18px;height:18px}
+.days{display:flex;gap:8px;padding-bottom:4px}
+.day{flex:none;width:66px;border:1.5px solid var(--ln);background:var(--bg);border-radius:14px;padding:8px 4px;text-align:center;line-height:1.2}
+.day b{display:block;font-size:20px;font-stretch:115%}.day span{font-size:12px;color:var(--mu);font-weight:600}
+.day small{display:block;font-size:11.5px;font-weight:700;color:var(--te);margin-top:2px}
+.day.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}.day.on span,.day.on small{color:inherit}
+.day:disabled{opacity:.4;cursor:default}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.slot{border:1.5px solid var(--ln);background:var(--bg);border-radius:12px;min-height:46px;font-weight:700;font-variant-numeric:tabular-nums}
+.slot.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.slot:disabled{text-decoration:line-through;color:var(--mu);background:var(--sf);border-color:transparent;cursor:default;font-weight:500}
+.inp{width:100%;height:48px;border:1.5px solid var(--ln);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
+.done{text-align:center;padding:40px 24px}
+.done .ic{width:76px;height:76px;border-radius:50%;background:var(--te);display:grid;place-items:center;margin:0 auto 16px}
+.done h2{font-size:26px}.done p{color:var(--mu);max-width:44ch;margin:10px auto 20px}
+@media(max-width:600px){.ov{padding:0;place-items:end stretch}.sh{border-radius:22px 22px 0 0;max-height:94vh}.qs{grid-template-columns:repeat(2,minmax(0,1fr))}.ph{padding:20px 16px 14px;grid-template-columns:64px minmax(0,1fr)}.ph .av{width:64px;height:64px;font-size:22px}.sc,.qs{padding-left:16px;padding-right:16px}.foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}}
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none;width:max-content;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="ov" id="ov" hidden><div class="sh" role="dialog" aria-modal="true" aria-label="Profil specialist"><button class="x" id="x" aria-label="Închide">×</button><div id="sb"></div></div></div>
+<style>
+.fab{position:fixed;right:20px;bottom:20px;z-index:40;display:flex;align-items:center;gap:8px;border:0;border-radius:99px;background:var(--ac);color:#fff;font-weight:700;padding:0 20px 0 16px;height:54px;box-shadow:0 10px 28px rgba(0,0,0,.25);transition:background .3s}
+.chat{position:fixed;right:20px;bottom:20px;z-index:45;width:min(400px,calc(100vw - 40px));height:min(660px,calc(100vh - 110px));display:flex;flex-direction:column;background:var(--bg);border:1.5px solid var(--ln);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.28);overflow:hidden;animation:up .25s ease-out}
+.chat[hidden]{display:none}
+.ch{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;background:var(--ac);color:#fff;transition:background .3s}
+.ch b{display:block;font-stretch:112%}.ch small{opacity:.85;font-size:13px}
+.cav{width:40px;height:40px;border-radius:12px;background:#fff;color:var(--ac);display:grid;place-items:center;font-weight:800;font-stretch:120%;flex:none}
+.ch .x{position:static;margin-left:auto;background:rgba(255,255,255,.2);color:#fff}
+.cm{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.45}
+.msg.b{background:var(--sf);border-bottom-left-radius:6px}
+.msg.u{background:var(--ac);color:#fff;margin-left:auto;border-bottom-right-radius:6px}
+.msg.w{background:color-mix(in srgb,#d93025 10%,var(--bg));border:1.5px solid #d93025}
+.dots span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mu);margin-right:4px;animation:bl 1s infinite}.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes bl{50%{opacity:.25}}
+.mc{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:1.5px solid var(--ln);background:var(--bg);border-radius:12px;padding:8px 10px;margin-top:8px}
+.mc .av{width:40px;height:40px;font-size:14px;border-radius:10px}
+.mc b{display:block;font-size:14.5px}.mc span{font-size:12.5px;color:var(--mu)}.mc em{font-style:normal;font-weight:700;font-size:13px;white-space:nowrap}
+.msg .btn{margin-top:10px;width:100%}
+.cc{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px;max-height:150px;overflow-y:auto}
+.cc .chip{min-height:40px;padding:7px 13px;font-size:14px;border-color:var(--ac);color:var(--ac);background:var(--bg)}
+.cf{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--ln)}
+.cf input{flex:1;height:46px;border:1.5px solid var(--ln);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
+.cf .btn{width:46px;padding:0;font-size:18px}
+.cn{margin:0;padding:0 12px 10px;font-size:12px;color:var(--mu);text-align:center}
+@media(max-width:760px){.fab{bottom:88px;right:14px}.chat{inset:0;width:auto;height:auto;border-radius:0;border:0;z-index:55}}
+</style>
+<button class="fab" id="fab" data-chat aria-label="Deschide asistentul GIM"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Asistent</button>
+<section class="chat" id="chat" hidden aria-label="Asistentul GIM">
+ <header class="ch"><div class="cav">G</div><div><b>Asistentul GIM</b><small>Te trimite la specialistul potrivit</small></div><button class="x" id="cx" aria-label="Închide asistentul">×</button></header>
+ <div class="cm" id="cm" aria-live="polite"></div>
+ <div class="cc" id="cc"></div>
+ <form class="cf" id="cf"><input id="cq" placeholder="Scrie aici, ex. mă doare genunchiul" autocomplete="off" aria-label="Mesaj"><button class="btn" aria-label="Trimite">➤</button></form>
+ <p class="cn">Asistentul nu pune diagnostice. În caz de urgență sună la 112.</p>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=n=>{const x=Math.sin(n*12.9898+78.233)*43758.5453;return x-Math.floor(x)};
+const NEEDS={p:'Performanță',s:'Slăbit',r:'Recuperare',d:'Durere',c:'Copii',i:'Începători'};
+const CITIES=['București','Cluj-Napoca','Iași','Timișoara','Brașov','Constanța'];
+const FN=['Andrei','Ioana','Mihai','Elena','Radu','Alexandra','Vlad','Cristina','Bogdan','Diana','Tudor','Maria','Ștefan','Ana','Cosmin','Irina','Darius','Bianca','Sorin','Larisa','Paul','Oana','Victor'];
+const LN=['Popescu','Ionescu','Stan','Dumitru','Marin','Constantin','Georgescu','Tudor','Munteanu','Rusu','Matei','Barbu','Lungu','Neagu','Ene','Dobre','Sava','Preda','Toma','Moldovan','Petrescu'];
+const ZI=['Dum','Lun','Mar','Mie','Joi','Vin','Sâm'],ZIL=['Duminică','Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă'],LU=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'];
+const SEC={
+ tr:{one:'trainer',many:'traineri',price:90,title:'Antrenorul potrivit, verificat, programat în câteva secunde.',dom:{
+  'Fotbal':['Antrenor juniori|cip','Antrenor portari|pi','Preparator fizic|psr'],
+  'Volei':['Antrenor volei juniori|cip','Antrenor volei seniori|pi','Antrenor volei pe plajă|pis'],
+  'MMA':['Antrenor MMA competiție|p','Instructor autoapărare|is','Antrenor grappling|pic'],
+  'Fitness':['Personal trainer|sip','Antrenor forță și powerlifting|p','Instructor fitness grupe|si'],
+  'Înot':['Instructor înot copii|ci','Antrenor înot performanță|p','Instructor înot adulți|isr'],
+  'Tenis':['Antrenor tenis copii|ci','Antrenor tenis competiție|p','Instructor tenis amatori|is'],
+  'Box':['Antrenor box competiție|p','Instructor box fitness|si','Antrenor box juniori|ci'],
+  'Baschet':['Antrenor baschet juniori|ci','Antrenor skills individual|p','Preparator fizic baschet|pr'],
+  'Atletism':['Antrenor sprint|p','Antrenor alergare de fond|pis','Antrenor atletism copii|ci'],
+  'Yoga':['Instructor hatha yoga|idr','Yoga pentru sportivi|pr','Instructor yoga copii|ci'],
+  'Ciclism':['Antrenor ciclism șosea|p','Antrenor MTB|pi','Instructor indoor cycling|si'],
+  'CrossFit':['Coach CrossFit|psi','Antrenor haltere olimpice|p','Coach mobilitate|rd'],
+  'Handbal':['Antrenor handbal juniori|cip','Antrenor handbal seniori|p','Antrenor portari handbal|pi'],
+  'Rugby':['Antrenor rugby juniori|cip','Antrenor rugby seniori|p','Preparator fizic rugby|pr'],
+  'Karate':['Antrenor karate copii|ci','Antrenor karate competiție|p','Instructor karate adulți|is'],
+  'Judo':['Antrenor judo copii|ci','Antrenor judo competiție|p','Instructor judo adulți|i'],
+  'Kickboxing':['Antrenor kickboxing competiție|p','Instructor kickboxing fitness|si','Antrenor kickboxing juniori|ci'],
+  'Gimnastică':['Antrenor gimnastică copii|cp','Antrenor gimnastică ritmică|cp','Instructor gimnastică adulți|is'],
+  'Dans sportiv':['Instructor dans copii|ci','Antrenor dans de competiție|p','Instructor dans fitness|si'],
+  'Schi':['Instructor schi copii|ci','Instructor schi adulți|i','Antrenor schi alpin competiție|p'],
+  'Escaladă':['Instructor escaladă începători|is','Antrenor escaladă performanță|p','Instructor escaladă copii|ci'],
+  'Pilates':['Instructor pilates mat|isd','Instructor pilates reformer|rd','Pilates pentru recuperare|rd'],
+  'Padel':['Antrenor padel începători|is','Antrenor padel competiție|p','Antrenor padel copii|ci'],
+  'Tenis de masă':['Antrenor tenis de masă copii|ci','Antrenor tenis de masă competiție|p','Instructor tenis de masă amatori|i']}},
+ te:{one:'terapeut',many:'terapeuți',price:130,title:'Terapeutul potrivit pentru recuperare, durere sau performanță.',dom:{
+  'Kinetoterapie':['Kinetoterapeut sportiv|rdp','Kinetoterapeut pediatric|cr','Recuperare post-operatorie|rd'],
+  'Fizioterapie':['Fizioterapeut sportiv|rdp','Fizioterapeut coloană|dr','Electroterapie și ultrasunete|dr'],
+  'Masaj sportiv':['Masaj de recuperare|rd','Masaj pre-competiție|p','Masaj terapeutic|ds'],
+  'Psihologie sportivă':['Psiholog de performanță|p','Psiholog pentru sportivi juniori|cp','Coach mental|pi'],
+  'Nutriție sportivă':['Nutriționist sportiv|ps','Dietetician pentru slăbire|si','Nutriție pentru copii sportivi|c'],
+  'Osteopatie':['Osteopat sportiv|drp','Terapeut manual|dr','Terapie fascială|dr']}}
+};
+const TE_DIP={'Kinetoterapie':['Licență în Kinetoterapie și Motricitate Specială','Aviz de liberă practică','Colegiul Fizioterapeuților'],'Fizioterapie':['Licență în Fizioterapie','Aviz de liberă practică','Colegiul Fizioterapeuților'],'Masaj sportiv':['Certificat de calificare Maseur','Specializare Masaj sportiv','Furnizor autorizat de formare'],'Psihologie sportivă':['Licență în Psihologie','Atestat de liberă practică — psihologia sportului','Colegiul Psihologilor'],'Nutriție sportivă':['Licență în Nutriție și Dietetică','Aviz de liberă practică','Colegiul Dieteticienilor'],'Osteopatie':['Licență în Kinetoterapie','Diplomă în Osteopatie (5 ani)','Școală de osteopatie acreditată']};
+const CUR=['Prim ajutor în sport','Prevenirea accidentărilor','Periodizarea antrenamentului','Antrenament funcțional','Pregătirea fizică a copiilor','Nutriție pentru sportivi','Terapie manuală avansată','Taping kinesiologic','Psihologia performanței','Evaluare posturală','Recuperare după LIA','Dry needling'];
+const AWD=['Antrenorul anului — gală regională','Sportivi pregătiți: 3 medalii la naționalele de juniori','Locul 1 cu echipa — campionat regional','Finalist — cupa națională de cluburi','Distincție pentru contribuția la sportul de masă'];
+const AWD_TE=['Membru în staff-ul medical al unui lot național de juniori','Premiu pentru lucrare la congresul național de specialitate','Terapeut oficial la un maraton internațional'];
+const REV=[['Ana M.',5,'Punctual, explică fiecare exercițiu și se vede progresul de la o săptămână la alta.'],['Cătălin R.',5,'M-am programat din aplicație seara, a doua zi aveam ședința. Exact ce căutam.'],['Roxana D.',5,'Foarte răbdător cu fiica mea, acum abia așteaptă antrenamentele.'],['Gabriel P.',4,'Profesionist, programul e intens dar ajustat la nivelul meu.'],['Simona T.',5,'După trei ședințe durerea de spate s-a redus vizibil.'],['Marius L.',5,'Plan clar, obiective măsurabile. Am slăbit 6 kg în două luni.'],['Denisa C.',4,'Foarte bun, singurul minus e că orele de seară se ocupă repede.'],['Florin N.',5,'Cunoștințe solide și se vede experiența de competiție.']];
+
+let id=0;const ALL=[];
+for(const sk of ['tr','te'])Object.entries(SEC[sk].dom).forEach(([dom,roles],di)=>[...roles,...roles,...roles].forEach((r,ri)=>{
+ const [role,nd]=r.split('|');const n=++id,a=R(n),b=R(n+.5),c=R(n+.7);
+ const years=3+Math.floor(a*14);
+ const s={id:n,sec:sk,dom,role,needs:[...nd],name:FN[(n*7)%FN.length]+' '+LN[(n*5+di)%LN.length],city:CITIES[Math.floor(R(n+.33)*6)],
+  price:Math.round((SEC[sk].price+b*110+(nd.includes('p')?30:0))/10)*10,rate:+(4.5+c*.5).toFixed(1),revs:12+Math.floor(a*160),years,
+  ver:R(n+.9)>.14,start:7+Math.floor(b*4),days:[1,2,3,4,5,6].filter(d=>R(n*d)>.18)};
+ s.end=Math.min(21,s.start+8+Math.floor(c*5));
+ const y=2026-years;
+ if(sk==='tr'){s.dip=[['Licență în Educație Fizică și Sport','Facultatea de Educație Fizică și Sport',y],['Licență de antrenor '+dom+(years>8?', nivel A':', nivel B'),'Federația de '+dom.toLowerCase(),y+1]];s.awd=years>6?[[AWD[n%AWD.length],'Rezultate oficiale',2020+n%6]]:[];}
+ else{const t=TE_DIP[dom];s.dip=[[t[0],'Universitate acreditată',y],[t[1],t[2],y+1]];s.awd=years>7?[[AWD_TE[n%3],'Confirmat de organizator',2019+n%7]]:[];}
+ s.cur=[0,1,2].slice(0,2+(n%2)).map(k=>[CUR[(n+k*5)%CUR.length],'Curs acreditat, '+(8+((n+k)%5)*8)+' ore',2027-1-((n+k)%years)]);
+ s.rv=[0,1,2].map(k=>REV[(n+k*3)%REV.length]);
+ ALL.push(s);
+}));
+const ini=s=>s.name.split(' ').map(w=>w[0]).join('');
+const VB='<svg class="vb" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-label="Verificat"><path d="M12 2l2.6 2.2 3.4-.4.9 3.3 3 1.7-1.3 3.2 1.3 3.2-3 1.7-.9 3.3-3.4-.4L12 22l-2.6-2.2-3.4.4-.9-3.3-3-1.7 1.3-3.2-1.3-3.2 3-1.7.9-3.3 3.4.4z"/><path d="m8 12 3 3 5-6" stroke="#fff" stroke-width="2.2" fill="none"/></svg>';
+
+const today=new Date();today.setHours(0,0,0,0);
+const dayAt=i=>{const d=new Date(today);d.setDate(d.getDate()+i);return d};
+const key=(d,h)=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+'@'+h;
+let MY=[];try{MY=JSON.parse(localStorage.getItem('fp_bk')||'[]')}catch(e){}
+const saveMy=()=>{try{localStorage.setItem('fp_bk',JSON.stringify(MY))}catch(e){}};
+function slots(s,i){
+ const d=dayAt(i);if(!s.days.includes(d.getDay()))return null;
+ const now=new Date(),out=[];
+ for(let h=s.start;h<s.end;h++){
+  const past=i===0&&h<=now.getHours();
+  const taken=past||R(s.id*97+i*13+h*3.1)<.42||MY.some(b=>b.sid===s.id&&b.k===key(d,h));
+  out.push({h,taken});
+ }return out;
+}
+function nextFree(s){for(let i=0;i<14;i++){const sl=slots(s,i);const f=sl&&sl.find(x=>!x.taken);if(f)return{i,h:f.h}}return null}
+const dayName=i=>{const d=dayAt(i);return i===0?'Azi':i===1?'Mâine':ZI[d.getDay()]+' '+d.getDate()+' '+LU[d.getMonth()]};
+
+const st={sec:'tr',dom:'',needs:new Set(),city:'',max:350,role:'',ver:false,q:'',sort:'rec'};
+
+function renderTop(){
+ document.body.dataset.sec=st.sec;
+ for(const k of ['tr','te'])$('#c-'+k).textContent=ALL.filter(s=>s.sec===k).length+' '+SEC[k].many+' · '+Object.keys(SEC[k].dom).length+' domenii';
+ $$('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===st.sec));
+ $('#ht').textContent=SEC[st.sec].title;
+ $('#doms').innerHTML=['',...Object.keys(SEC[st.sec].dom)].map(d=>`<button class="chip${d===st.dom?' on':''}" data-d="${d}">${d||'Toate domeniile'}</button>`).join('');
+ const roles=st.dom?SEC[st.sec].dom[st.dom]:Object.values(SEC[st.sec].dom).flat();
+ $('#role').innerHTML='<option value="">Toți ('+roles.length+' tipuri)</option>'+roles.map(r=>r.split('|')[0]).map(r=>`<option${r===st.role?' selected':''}>${r}</option>`).join('');
+ $('#needs').innerHTML=Object.entries(NEEDS).map(([k,v])=>`<button class="chip${st.needs.has(k)?' on':''}" data-n="${k}" aria-pressed="${st.needs.has(k)}">${v}</button>`).join('');
+}
+function renderList(){
+ $('#maxv').textContent=st.max>=350?'orice preț':'până la '+st.max+' lei';
+ const q=st.q.trim().toLowerCase();
+ let L=ALL.filter(s=>s.sec===st.sec&&(!st.dom||s.dom===st.dom)&&(!st.role||s.role===st.role)&&(!st.city||s.city===st.city)&&s.price<=st.max&&(!st.ver||s.ver)&&[...st.needs].every(n=>s.needs.includes(n))&&(!q||(s.name+' '+s.role+' '+s.dom).toLowerCase().includes(q)));
+ L.forEach(s=>s.nf=nextFree(s));
+ const sc={rec:s=>-(s.ver*2+s.rate*Math.log10(s.revs)),soon:s=>s.nf?s.nf.i*24+s.nf.h:999,price:s=>s.price,rate:s=>-s.rate*1000-s.revs};
+ L.sort((a,b)=>sc[st.sort](a)-sc[st.sort](b));
+ $('#cnt').textContent=L.length+' '+(L.length===1?SEC[st.sec].one:SEC[st.sec].many)+(st.dom?' · '+st.dom:'')+(st.city?' · '+st.city:'');
+ $('#list').innerHTML=L.length?L.map(s=>`<article class="card" data-id="${s.id}" tabindex="0">
+  <div class="av">${ini(s)}</div>
+  <div><h3>${s.name}${s.ver?VB:''}</h3><p class="role">${s.role} · ${s.dom}</p>
+   <div class="meta"><span class="st">${s.rate}</span><span>${s.revs} recenzii</span><span>${s.city}</span><span>${s.years} ani exp.</span></div>
+   <div class="tags">${s.needs.map(n=>`<span class="tag">${NEEDS[n]}</span>`).join('')}${s.ver?'':'<span class="pend">Verificare în curs</span>'}</div></div>
+  <div class="cp"><b>${s.price} lei <small>/ședință</small></b><span class="nx">${s.nf?'Liber: '+dayName(s.nf.i)+', '+s.nf.h+':00':'Complet 2 săptămâni'}</span><button class="btn" tabindex="-1">Programează-te</button></div>
+ </article>`).join(''):`<div class="empty"><b>Niciun rezultat pentru filtrele alese.</b><br>Încearcă alt oraș, un buget mai mare sau mai puține obiective.</div>`;
+}
+const render=()=>{renderTop();renderList()};
+
+/* profil + programare */
+let cur=null,bk={};
+function crList(arr,ver){return '<ul class="cr">'+arr.map((c,i)=>`<li><b>${c[0]}</b><span>${c[1]} · ${c[2]}</span><em class="${ver||i<arr.length-1?'':'p'}">${ver||i<arr.length-1?'✓ Verificat':'În verificare'}</em></li>`).join('')+'</ul>'}
+function openP(sid){cur=ALL.find(s=>s.id===sid);bk={svc:0,day:(cur.nf||nextFree(cur)||{i:0}).i,h:null};document.body.dataset.sec=cur.sec;profile();$('#ov').hidden=false;document.body.style.overflow='hidden';$('#x').focus()}
+function closeP(){$('#ov').hidden=true;document.body.style.overflow='';document.body.dataset.sec=st.sec}
+function profile(){
+ const s=cur,lead=`<div class="ph"><div class="av">${ini(s)}</div><div><h2>${s.name}</h2><div style="color:var(--mu)">${s.role} · ${s.dom} · ${s.city}</div>${s.ver?`<span class="badge">${VB} Profil verificat</span>`:'<span class="badge p">Verificare în curs</span>'}</div></div>`;
+ $('#sb').innerHTML=lead+`<div class="qs"><div><b>★ ${s.rate}</b><span>${s.revs} recenzii</span></div><div><b>${s.years} ani</b><span>experiență</span></div><div><b>${s.price} lei</b><span>ședință 60 min</span></div><div><b>${s.nf?dayName(s.nf.i):'—'}</b><span>primul loc liber</span></div></div>
+ <div class="sc"><p style="margin:0">Lucrez cu ${s.needs.map(n=>NEEDS[n].toLowerCase()).join(', ')}. Fiecare client primește o evaluare inițială și un plan pe obiective măsurabile.</p>
+ <h3>Diplome și licențe</h3>${crList(s.dip,s.ver)}
+ <h3>Cursuri</h3>${crList(s.cur,true)}
+ ${s.awd.length?'<h3>Premii și rezultate</h3>'+crList(s.awd,true):''}
+ <div class="how"><b style="color:var(--ink)">Cum verificăm:</b> cerem documentul original, confirmăm cu instituția emitentă și căutăm premiile în rezultatele oficiale. Recenziile pot fi lăsate doar după o ședință programată și încheiată.</div>
+ <h3>Recenzii <span style="color:var(--mu);font-weight:500;font-size:14px">★ ${s.rate} din ${s.revs}</span></h3>
+ ${s.rv.map(r=>`<div class="rv"><b>${r[0]}</b> <span style="color:#f5a300">${'★'.repeat(r[1])}</span> <span class="w">· ședință confirmată</span><p>${r[2]}</p></div>`).join('')}
+ </div><div class="foot"><div><b>${s.price} lei</b><div style="font-size:13px;color:var(--mu)">plătești direct specialistului</div></div><button class="btn" id="go">Alege ziua și ora</button></div>`;
+}
+function booking(){
+ const s=cur,svcs=[['Ședință individuală · 60 min',s.price],['Evaluare inițială · 45 min',Math.round(s.price*.7/10)*10],['Pachet 4 ședințe · 60 min',Math.round(s.price*3.6/10)*10]];
+ const days=[...Array(14)].map((_,i)=>{const sl=slots(s,i),f=sl?sl.filter(x=>!x.taken).length:0,d=dayAt(i);return `<button class="day${i===bk.day?' on':''}" data-day="${i}"${f?'':' disabled'}><span>${i===0?'Azi':ZI[d.getDay()]}</span><b>${d.getDate()}</b><span>${LU[d.getMonth()]}</span><small>${sl?f?f+' libere':'ocupat':'închis'}</small></button>`}).join('');
+ const sl=slots(s,bk.day)||[];
+ $('#sb').innerHTML=`<div class="ph"><div class="av">${ini(s)}</div><div><h2>Programare la ${s.name}</h2><div style="color:var(--mu)">${s.role} · ${s.city}</div></div></div>
+ <div class="sc"><h3>1. Alege serviciul</h3><div class="svc">${svcs.map((v,i)=>`<label><span><input type="radio" name="svc" value="${i}"${i===bk.svc?' checked':''}> ${v[0]}</span><span style="white-space:nowrap">${v[1]} lei</span></label>`).join('')}</div>
+ <h3>2. Alege ziua</h3><div class="days scroll">${days}</div>
+ <h3>3. Alege ora · ${ZIL[dayAt(bk.day).getDay()]}, ${dayAt(bk.day).getDate()} ${LU[dayAt(bk.day).getMonth()]}</h3>
+ <div class="slots">${sl.map(x=>`<button class="slot${x.h===bk.h?' on':''}" data-h="${x.h}"${x.taken?' disabled aria-label="ocupat"':''}>${String(x.h).padStart(2,'0')}:00</button>`).join('')||'<p>Specialistul nu lucrează în această zi.</p>'}</div>
+ <h3>4. Numele tău</h3><input class="inp" id="nm" autocomplete="name" placeholder="ex. Maria Ionescu" value="${esc(bk.nm||'')}">
+ <p style="font-size:13px;color:var(--mu)">Primești confirmarea și un memento cu o zi înainte. Poți anula gratuit cu 12 ore înainte.</p></div>
+ <div class="foot"><button class="btn gh" id="back">‹ Profil</button><button class="btn" id="conf"${bk.h==null?' disabled style="opacity:.45"':''}>${bk.h==null?'Alege o oră':'Confirmă · '+svcs[bk.svc][1]+' lei'}</button></div>`;
+ bk.svcs=svcs;
+}
+function confirmB(){
+ const s=cur,d=dayAt(bk.day),nm=($('#nm').value||'').trim();
+ if(!nm){$('#nm').focus();toast('Scrie-ți numele ca specialistul să știe cine vine.');return}
+ MY.push({sid:s.id,k:key(d,bk.h),t:d.getTime(),h:bk.h,svc:bk.svcs[bk.svc][0],pr:bk.svcs[bk.svc][1],nm});saveMy();badge();
+ $('#sb').innerHTML=`<div class="done"><div class="ic"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg></div>
+ <h2>Programare confirmată</h2><p><b style="color:var(--ink)">${ZIL[d.getDay()]}, ${d.getDate()} ${LU[d.getMonth()]}, ora ${bk.h}:00</b><br>${esc(bk.svcs[bk.svc][0])} cu ${s.name}, ${s.city}. Nu e nevoie să suni sau să scrii.</p>
+ <button class="btn" id="tomy">Vezi programările mele</button> <button class="btn gh" id="x2">Înapoi la căutare</button></div>`;
+ renderList();
+}
+
+/* programările mele */
+function badge(){const n=MY.filter(b=>b.t+b.h*36e5>=Date.now()-36e5).length;$('#nb').hidden=!n;$('#nb').textContent=n}
+function renderMy(){
+ const L=[...MY].sort((a,b)=>a.t+a.h*36e5-(b.t+b.h*36e5));
+ $('#mylist').innerHTML=L.length?L.map((b,i)=>{const s=ALL.find(x=>x.id===b.sid),d=new Date(b.t);return `<div class="bk"><div class="dt"><span>${ZI[d.getDay()]}</span><b>${d.getDate()}</b><span>${LU[d.getMonth()]} · ${b.h}:00</span></div>
+ <div><h3>${s.name}</h3><p>${s.role} · ${s.city}</p><p>${esc(b.svc)} · ${b.pr} lei</p><span class="ok">✓ Confirmată automat</span></div>
+ <button class="btn gh" data-cancel="${esc(b.k)}" data-sid="${b.sid}">Anulează</button></div>`}).join(''):`<div class="empty"><b>Nu ai încă programări.</b><br>Caută un trainer sau terapeut și alege o oră liberă.<br><br><button class="btn" data-v="cauta">Caută acum</button></div>`;
+}
+
+/* panou specialist */
+const SCH=[1,2,3,4,5,6,0].map(d=>({d,on:d!==0,s:d===6?9:8,e:d===6?14:20}));
+function hoursOpt(v){return [...Array(17)].map((_,i)=>i+6).map(h=>`<option value="${h}"${h===v?' selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('')}
+function renderSch(){
+ $('#sch').innerHTML=SCH.map((r,i)=>`<div class="dr${r.on?'':' off'}"><label><input type="checkbox" data-i="${i}" data-k="on"${r.on?' checked':''}>${ZIL[r.d]}</label><select data-i="${i}" data-k="s" aria-label="Început ${ZIL[r.d]}"${r.on?'':' disabled'}>${hoursOpt(r.s)}</select><select data-i="${i}" data-k="e" aria-label="Sfârșit ${ZIL[r.d]}"${r.on?'':' disabled'}>${hoursOpt(r.e)}</select></div>`).join('');
+ sum();
+}
+function sum(){
+ const dur=+$('#dur').value,pau=+$('#pau').value;
+ const n=SCH.reduce((a,r)=>a+(r.on&&r.e>r.s?Math.floor((r.e-r.s)*60/(dur+pau)):0),0);
+ const days=SCH.filter(r=>r.on).length;
+ $('#sum').innerHTML=`<b>${n} sloturi</b> pe săptămână, în ${days} zile. Clienții le rezervă singuri, tu primești doar confirmarea${$('#quiet').checked?', și numai în programul tău':''}.`;
+}
+const DOCS=[['Licență în Educație Fizică și Sport','✓ Verificat','var(--te)'],['Licență antrenor fitness, nivel A','✓ Verificat','var(--te)'],['Locul 2 — concurs regional de culturism','În verificare','var(--mu)']];
+const renderDocs=()=>$('#docs').innerHTML=DOCS.map(d=>`<li><span>${esc(d[0])}</span><em style="color:${d[2]}">${d[1]}</em></li>`).join('');
+function renderProB(){
+ const P=[['Azi','18:00','Ioana D.','Evaluare inițială · client nou'],['Mâine','08:00','Mihai S.','Ședință individuală'],['Mâine','19:00','Larisa P.','Pachet 4 ședințe · 2/4'],['Mie','17:00','Radu C.','Ședință individuală · client nou']];
+ $('#prob').innerHTML=P.map(p=>`<div class="bk" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>${p[0]}</span><b style="font-size:19px">${p[1]}</b></div><div><h3>${p[2]}</h3><p>${p[3]}</p><span class="ok">✓ Programat automat</span></div></div>`).join('');
+}
+
+/* navigare */
+function show(v){if(!['cauta','programari','specialisti'].includes(v))v='cauta';
+ for(const k of ['cauta','programari','specialisti'])$('#v-'+k).hidden=k!==v;
+ $$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ if(v==='programari')renderMy();scrollTo(0,0);
+}
+const go=v=>{if(location.hash==='#'+v)show(v);else location.hash=v};
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)};
+
+/* evenimente */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,[data-id]');if(!t)return;
+ if(t.dataset.q!==undefined){userSay(t.dataset.q);return}
+ if(t.hasAttribute('data-chat')){openChat();return}
+ if(t.hasAttribute('data-apply')){applyRes();return}
+ if(t.id==='cx'){closeChat();return}
+ if(t.dataset.v){go(t.dataset.v);return}
+ if(t.dataset.s){st.sec=t.dataset.s;st.dom='';st.role='';render();return}
+ if(t.dataset.d!==undefined&&t.closest('#doms')){st.dom=t.dataset.d;st.role='';render();return}
+ if(t.dataset.n){st.needs.has(t.dataset.n)?st.needs.delete(t.dataset.n):st.needs.add(t.dataset.n);render();return}
+ if(t.dataset.id&&(t.closest('#list')||t.closest('#cm'))){if(t.closest('#cm')&&innerWidth<=760)closeChat();openP(+t.dataset.id);return}
+ if(t.dataset.day){bk.day=+t.dataset.day;bk.h=null;bk.nm=$('#nm')?.value;booking();return}
+ if(t.dataset.h){bk.h=+t.dataset.h;bk.nm=$('#nm')?.value;booking();return}
+ if(t.dataset.cancel){MY=MY.filter(b=>!(b.k===t.dataset.cancel&&b.sid===+t.dataset.sid));saveMy();badge();renderMy();renderList();toast('Programarea a fost anulată. Ora a redevenit liberă.');return}
+ switch(t.id){
+  case 'go':booking();$('.sh').scrollTop=0;break;
+  case 'back':profile();break;
+  case 'conf':if(bk.h!=null)confirmB();break;
+  case 'x':case 'x2':closeP();break;
+  case 'tomy':closeP();go('programari');break;
+  case 'fbtn':$('#flt').classList.toggle('open');break;
+  case 'reset':Object.assign(st,{dom:'',needs:new Set(),city:'',max:350,role:'',ver:false,q:''});$('#q').value='';$('#city').value='';$('#max').value=350;$('#ver').checked=false;render();break;
+  case 'save':toast('Program salvat. Programările se fac automat în intervalele tale.');break;
+ }
+});
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeP()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#ov').hidden)closeP();else if(!$('#chat').hidden)closeChat()}if(e.key==='Enter'&&e.target.classList?.contains('card'))openP(+e.target.dataset.id)});
+$('#sb').addEventListener('change',e=>{if(e.target.name==='svc'){bk.svc=+e.target.value;bk.nm=$('#nm').value;booking()}});
+$('#city').innerHTML='<option value="">Toate orașele</option>'+CITIES.map(c=>`<option>${c}</option>`).join('');
+$('#city').addEventListener('change',e=>{st.city=e.target.value;renderList()});
+$('#role').addEventListener('change',e=>{st.role=e.target.value;renderList()});
+$('#max').addEventListener('input',e=>{st.max=+e.target.value;renderList()});
+$('#ver').addEventListener('change',e=>{st.ver=e.target.checked;renderList()});
+$('#q').addEventListener('input',e=>{st.q=e.target.value;renderList()});
+$('#sort').addEventListener('change',e=>{st.sort=e.target.value;renderList()});
+$('#sch').addEventListener('change',e=>{const r=SCH[+e.target.dataset.i],k=e.target.dataset.k;if(k==='on')r.on=e.target.checked;else r[k]=+e.target.value;if(r.e<=r.s&&k!=='on'){toast('Ora de final trebuie să fie după ora de început.')}renderSch()});
+['dur','pau','quiet'].forEach(i=>$('#'+i).addEventListener('change',sum));
+$('#file').addEventListener('change',e=>{for(const f of e.target.files)DOCS.push([f.name,'În verificare · ~48 h','var(--mu)']);renderDocs();toast('Document primit. Îl confirmăm cu emitentul.');e.target.value=''});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+/* asistentul GIM */
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const TRD=Object.keys(SEC.tr.dom);
+const SPORTS=[['Fotbal','fotbal,futsal,minifotbal','Fotbal'],['Fotbal american','fotbal american',''],['Volei','volei,volley','Volei'],['MMA','mma,arte martiale mixte','MMA'],['Fitness','fitness,sala,forta,culturism,bodybuilding,aerobic,tonifiere,powerlifting','Fitness'],['Înot','inot,natatie','Înot'],['Tenis','tenis,tennis','Tenis'],['Tenis de masă','tenis de masa,ping pong,ping-pong','Tenis de masă'],['Box','box,boxing,boxe','Box'],['Baschet','baschet,basket','Baschet'],['Atletism','atletism,alergare,alerg,sprint,jogging,semimaraton,maraton','Atletism'],['Yoga','yoga','Yoga'],['Ciclism','ciclism,bicicleta,mtb,spinning,cycling','Ciclism'],['CrossFit','crossfit,haltere,weightlifting','CrossFit'],['Handbal','handbal','Handbal'],['Rugby','rugby','Rugby'],['Karate','karate','Karate'],['Judo','judo','Judo'],['Kickboxing','kickbox,k1,muay thai,thai box','Kickboxing'],['Gimnastică','gimnastica','Gimnastică'],['Dans sportiv','dans,zumba,balet','Dans sportiv'],['Schi','schi,ski','Schi'],['Escaladă','escalad,catarare,bouldering','Escaladă'],['Pilates','pilates','Pilates'],['Padel','padel','Padel'],
+ ['Hochei','hochei,hockey',''],['Patinaj','patinaj,patine',''],['Snowboard','snowboard',''],['Scrimă','scrima',''],['Lupte','lupte,wrestling',''],['Jiu-jitsu','jiu jitsu,jiu-jitsu,bjj',''],['Taekwondo','taekwondo',''],['Canotaj','canotaj,caiac,canoe',''],['Surf','surf,kitesurf,windsurf',''],['Golf','golf',''],['Badminton','badminton',''],['Squash','squash',''],['Polo pe apă','polo',''],['Triatlon','triatlon,triathlon',''],['Echitație','echitatie,calarie',''],['Tir cu arcul','tir cu arcul',''],['Șah','sah,chess',''],['Calistenie','calistenie,calisthenics,street workout',''],['Baseball','baseball',''],['Orientare','orientare sportiva',''],['Parkour','parkour',''],['Motociclism','motociclism,motocros',''],['Karting','karting','']];
+const sportIn=n=>{let best=null,bl=0;for(const [lab,al,dm] of SPORTS)for(const a of al.split(','))if(a.length>bl&&new RegExp('(^|[^a-z0-9])'+a).test(n)){best=[lab,dm];bl=a.length}return best};
+const lc=x=>x===x.toUpperCase()?x:x.toLowerCase();
+const INT=[['Vreau să încep un sport','start'],['Vreau să slăbesc','slabit'],['Mă doare ceva','durere'],['Recuperare după accidentare','recup'],['Pregătire pentru competiții','perf'],['Sport pentru copilul meu','copil'],['Stres sau emoții la concurs','psy'],['Mușchi încordați, oboseală','masaj']];
+const KW=[['recup',/(operat|accident|ruptur|fractur|entors|recuper|ligament|menisc|luxat)/],['durere',/(doare|durer|dor |dor$|junghi|intepat|ma jeneaza)/],['slabit',/(slab|kg|kilogram|greutat|burt|grasime|silueta)/],['copil',/(copil|fiul|fiica|baiat|fetita|fata mea|junior)/],['psy',/(stres|anxiet|emot|presiun|mental|frica|blocaj|motivat)/],['perf',/(concurs|competit|meci|campionat|performan|maraton|turneu)/],['masaj',/(incordat|febra musculara|masaj|obosit|contractur|carcel)/],['start',/(incep|apuc|sport nou|vreau sa fac|miscare|hobby)/]];
+const Q={
+ dom:{t:'Ce sport te interesează? Alege din listă sau scrie orice alt sport.',c:[...TRD,'Nu știu încă']},
+ loc:{t:'Unde simți durerea?',c:['Spate','Gât','Genunchi','Umăr','Gleznă sau picior','Altundeva']},
+ op:{t:'Recuperarea este după…',c:['O operație','O accidentare, fără operație']},
+ ok:{t:'Înainte să te trimit mai departe: ai vreunul dintre semnele astea?<br>• durere foarte puternică apărută brusc<br>• amorțeală sau slăbiciune într-un braț sau picior<br>• umflătură mare după o lovitură sau căzătură<br>• febră, durere în piept sau lipsă de aer',c:['Nu, niciunul','Da, am cel puțin unul']},
+ lvl:{t:'Ce nivel ai acum?',c:['Începător','Intermediar','Avansat']},
+ city:{t:'În ce oraș vrei ședințele?',c:[...CITIES,'Oricare']},
+ max:{t:'Cât vrei să dai pe o ședință? Plătești direct specialistului, GIM nu ia comision.',c:['Până la 120 lei','Până la 180 lei','Până la 250 lei','Nu contează']}
+};
+const ORD={start:['dom','lvl','city','max'],slabit:['lvl','city','max'],durere:['loc','ok','city','max'],recup:['op','ok','city','max'],perf:['dom','city','max'],copil:['dom','city','max'],psy:['city','max'],masaj:['city','max']};
+const CH={f:{},step:null,busy:false};
+const cm=$('#cm');
+function add(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;cm.appendChild(d);cm.scrollTop=cm.scrollHeight;return d}
+function chips(c){$('#cc').innerHTML=(c||[]).map(x=>`<button class="chip" data-q="${esc(x)}">${esc(x)}</button>`).join('')}
+function bot(html,c,cls){CH.busy=true;chips([]);const d=add('b','<span class="dots"><span></span><span></span><span></span></span>');setTimeout(()=>{d.innerHTML=html;if(cls)d.classList.add(cls);chips(c);CH.busy=false;cm.scrollTop=cm.scrollHeight},420)}
+function startChat(){cm.innerHTML='';CH.f={};CH.step='intent';bot('Salut! Sunt asistentul GIM. Îți pun câteva întrebări scurte și te trimit la specialistul potrivit. <b>Ce vrei să rezolvi?</b><br><span style="color:var(--mu);font-size:13.5px">Alege o variantă sau scrie cu cuvintele tale.</span>',INT.map(i=>i[0]))}
+function openChat(){$('#chat').hidden=false;$('#fab').hidden=true;if(!cm.children.length)startChat();setTimeout(()=>$('#cq').focus(),50)}
+function closeChat(){$('#chat').hidden=true;$('#fab').hidden=false}
+function detect(t){const f=CH.f,n=norm(t);
+ if(!('dom' in f)){const sp=sportIn(n);if(sp){f.sport=sp[0];f.dom=sp[1]||null}}
+ if(!('city' in f))for(const c of CITIES)if(n.includes(norm(c).split('-')[0]))f.city=c;
+ const m=n.match(/(\d{2,3})\s*(lei|ron)/);if(m&&!('max' in f))f.max=Math.max(60,Math.min(350,Math.round(+m[1]/10)*10));
+ if(!('loc' in f)){const L=[['Spate',/spate|lombar|coloan/],['Gât',/\bgat\b|ceafa/],['Genunchi',/genunch|menisc/],['Umăr',/umar/],['Gleznă sau picior',/glezn|picior|talp|tendon/]];for(const [k,r] of L)if(r.test(n)){f.loc=k;break}}
+ if(!('op' in f)&&/operat/.test(n))f.op=true;
+ if(!('lvl' in f)){if(/incepator|niciodata|de la zero/.test(n))f.lvl='Începător';else if(/intermediar/.test(n))f.lvl='Intermediar';else if(/avansat|experimentat/.test(n))f.lvl='Avansat'}
+}
+function ask(k){CH.step=k;bot(Q[k].t,Q[k].c)}
+function early(){const f=CH.f,o=filt();if(o.sec==='tr'&&f.dom===null)return true;
+ const known=o.sec==='tr'?('dom' in f):(f.intent!=='durere'||('loc' in f));
+ return known&&!!f.city&&!ALL.some(s=>s.sec===o.sec&&(!o.dom||s.dom===o.dom)&&s.city===f.city)}
+function next(){if(early())return result();for(const k of ORD[CH.f.intent])if(!(k in CH.f))return ask(k);result()}
+const WHY={start:'un antrenor care lucrează cu începători îți face un plan pe nivelul tău',slabit:'un personal trainer combină antrenamentul de forță cu cardio, pe obiectiv de slăbire',durere:'un terapeut evaluează cauza durerii și lucrează cu exerciții și terapie manuală',recup:'kinetoterapeutul te readuce la mișcarea completă, pas cu pas',perf:'un antrenor de performanță periodizează pregătirea până la competiție',copil:'antrenorii pentru copii lucrează pe joc, coordonare și siguranță',psy:'psihologul sportiv lucrează pe concentrare, emoții și încredere în competiție',masaj:'masajul de recuperare reduce tensiunea musculară după efort'};
+function filt(){const f=CH.f,o={sec:'tr',dom:f.dom||'',needs:[],role:'',city:f.city||'',max:f.max||350,alt:''};
+ switch(f.intent){
+  case 'start':if(f.lvl!=='Avansat')o.needs=['i'];break;
+  case 'slabit':o.dom=f.dom||'Fitness';o.needs=['s'];o.alt='Nutriție sportivă';break;
+  case 'durere':o.sec='te';o.dom=['Spate','Gât'].includes(f.loc)?'Fizioterapie':'Kinetoterapie';o.needs=['d'];o.alt=o.dom==='Fizioterapie'?'Osteopatie':'Masaj sportiv';break;
+  case 'recup':o.sec='te';o.dom='Kinetoterapie';o.needs=['r'];if(f.op)o.role='Recuperare post-operatorie';else o.alt='Fizioterapie';break;
+  case 'perf':o.needs=['p'];o.alt='Psihologie sportivă';break;
+  case 'copil':o.needs=['c'];break;
+  case 'psy':o.sec='te';o.dom='Psihologie sportivă';break;
+  case 'masaj':o.sec='te';o.dom='Masaj sportiv';o.needs=['r'];break;
+ }return o}
+const ok=(s,o)=>s.sec===o.sec&&(!o.dom||s.dom===o.dom)&&(!o.role||s.role===o.role)&&(!o.city||s.city===o.city)&&s.price<=o.max&&o.needs.every(n=>s.needs.includes(n));
+const rank=s=>-(s.ver*2+s.rate*Math.log10(s.revs));
+function none(msg,extra){CH.step='done';CH.res=null;bot(msg,[...(CH.f.city?['Alt oraș']:[]),...(extra||[]),'Ia-o de la capăt'])}
+function result(){const f=CH.f,o=filt(),zone=o.city?' în '+o.city:' pe GIM';
+ const nm=f.sport&&o.sec==='tr'&&f.intent!=='slabit'?f.sport:o.dom;
+ const what=o.sec==='tr'?'antrenori'+(nm?' de '+lc(nm):''):'specialiști în '+lc(o.dom);
+ if(o.sec==='tr'&&f.dom===null)return none(`Momentan nu există ${what}${zone}.`);
+ const Z=ALL.filter(s=>s.sec===o.sec&&(!o.dom||s.dom===o.dom)&&(!o.city||s.city===o.city));
+ if(!Z.length)return none(`Momentan nu există ${what}${zone}.`);
+ const fit=(r,nd)=>Z.filter(s=>s.price<=o.max&&(!r||s.role===r)&&nd.every(x=>s.needs.includes(x)));
+ let L=fit(o.role,o.needs);if(!L.length){o.role='';L=fit('',o.needs)}if(!L.length){o.needs=[];L=fit('',[])}
+ if(!L.length)return none(`Există ${what}${zone}, dar niciunul în bugetul de până la ${o.max} lei pe ședință.`,['Arată-i fără limită de buget']);
+ L.sort((a,b)=>rank(a)-rank(b));CH.res=o;
+ const where=(o.sec==='tr'?'Traineri':'Terapeuți')+(o.dom?' → '+o.dom:'')+(o.role?' → '+o.role:'');
+ const cards=L.slice(0,3).map(s=>{const nf=nextFree(s);return `<button class="mc" data-id="${s.id}"><div class="av">${ini(s)}</div><div><b>${s.name}${s.ver?' '+VB:''}</b><span>${s.role} · ${s.city} · ★ ${s.rate}</span><br><span style="color:var(--ac);font-weight:700">${nf?'Liber: '+dayName(nf.i)+', '+nf.h+':00':'Complet'}</span></div><em>${s.price} lei</em></button>`}).join('');
+ CH.step='done';
+ bot(`Te trimit la <b>${where}</b>: ${WHY[CH.f.intent]}.${o.alt?`<br><span style="font-size:13.5px">Te poate ajuta și: <b>${o.alt}</b>.</span>`:''}${cards}<button class="btn" data-apply>${L.length===1?'Deschide în căutare':'Vezi toate cele '+L.length+' rezultate'}</button>`,['Ia-o de la capăt',...(o.alt?['Arată-mi '+o.alt]:[])])}
+function applyRes(alt){const o=CH.res;if(!o)return;Object.assign(st,{sec:alt?'te':o.sec,dom:alt||o.dom,role:alt?'':o.role,city:o.city,max:o.max,needs:new Set(alt?[]:o.needs),ver:false,q:''});
+ $('#q').value='';$('#city').value=st.city;$('#max').value=st.max;$('#ver').checked=false;render();if(innerWidth<=760)closeChat();go('cauta');setTimeout(()=>$('#cnt').scrollIntoView({behavior:'smooth',block:'start'}),60)}
+function alarm(){CH.step='alarm';bot('<b>Semnele astea trebuie văzute întâi de un medic.</b> Dacă durerea e foarte puternică, ai durere în piept, lipsă de aer sau amorțeală apărută brusc, sună la <b>112</b>. Altfel, mergi la medicul de familie, la un ortoped sau la un medic de recuperare medicală. După consult, revino și te trimit la un terapeut pentru recuperare.',['Am fost deja la medic, continuă','Ia-o de la capăt'],'w')}
+function userSay(t){t=String(t).trim();if(!t||CH.busy)return;add('u',esc(t));const n=norm(t),f=CH.f;
+ if(/de la capat|inceput|reset/.test(n)){startChat();return}
+ if(CH.step==='done'){const a=t.match(/^Arată-mi (.+)$/);if(a){applyRes(a[1]);return}if(t==='Alt oraș'){delete f.city;return ask('city')}if(t==='Arată-i fără limită de buget'){f.max=350;return result()}}
+ if(CH.step==='alarm'){if(/medic|continu/.test(n)){f.ok=true;next()}else alarm();return}
+ detect(t);
+ if(CH.step==='intent'||CH.step==='done'){if(CH.step==='done'){CH.f={};detect(t)}
+  const i=INT.find(x=>x[0]===t);let it=i&&i[1];if(!it)for(const [k,r] of KW)if(r.test(n)){it=k;break}
+  if(!it&&CH.f.sport)it='start';
+  if(!it){CH.step='intent';bot('Nu sunt sigur că am înțeles. Alege o variantă sau descrie în câteva cuvinte, de exemplu „mă doare genunchiul la alergare”.',INT.map(i=>i[0]));return}
+  CH.f.intent=it;if(['durere','recup'].includes(it)&&/(brusc|amort|febr|piept|nu pot respira|lipsa de aer)/.test(n))return alarm();
+  return next()}
+ const k=CH.step;
+ if(k==='dom'&&!('dom' in f)){if(/nu stiu|oricare/.test(n))f.dom='';else if(n.length>1){f.dom=null;f.sport=t.charAt(0).toUpperCase()+t.slice(1)}}
+ if(k==='loc'&&!('loc' in f))f.loc=t;
+ if(k==='op'&&!('op' in f)){if(/operat/.test(n))f.op=true;else if(/accident|fara/.test(n))f.op=false}
+ if(k==='ok'){if(/^nu|niciunul/.test(n))f.ok=true;else if(/^da|am cel putin/.test(n))return alarm()}
+ if(k==='city'&&!('city' in f)){if(/oricare|online|nu conteaza/.test(n))f.city='';else if(n.length>1){const c=t.replace(/^(in|în|din|la)\s+/i,'');f.city=c.charAt(0).toUpperCase()+c.slice(1)}}
+ if(k==='max'&&!('max' in f)){const m=n.match(/(\d{2,3})/);if(m)f.max=Math.round(+m[1]/10)*10;else if(/nu conteaza|oricat/.test(n))f.max=350}
+ if(k in f)return next();
+ bot('Nu am prins răspunsul. '+Q[k].t,Q[k].c)}
+$('#cf').addEventListener('submit',e=>{e.preventDefault();const v=$('#cq').value;$('#cq').value='';userSay(v)});
+
+render();renderSch();renderDocs();renderProB();badge();show(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
