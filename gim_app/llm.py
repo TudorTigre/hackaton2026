@@ -37,7 +37,8 @@ propoziția nu spune nimic rămâne gol ("" sau listă goală).
   Terapeuți: {", ".join(SEC["te"]["dom"])}.
 - goals (cel mult 3): p = performanță, s = slăbit sau greutate, r = recuperare după accidentare/operație,
   d = durere, c = pentru un copil, i = începător.
-- who: adult, copil (sub 12 ani), adolescent (12–17 ani), senior (60+). Implicit "adult".
+- who: adult, copil (sub 12 ani), adolescent (12–17 ani), senior (60+). DOAR dacă propoziția spune vârsta sau pentru
+  cine sunt ședințele; altfel omite câmpul (nu pune "adult" din oficiu).
 - level: incepator, intermediar, avansat, competitie sau "".
 - style: bland (răbdător), exigent (strict), distractiv (energic), stiintific (bazat pe date) sau "oricare".
 - times: dimineata (7–12), pranz (12–16), seara (16–21), weekend.
@@ -65,7 +66,7 @@ SCHEMA = {
         "budget": {"type": "INTEGER"},
         "priorities": {"type": "ARRAY", "items": {"type": "STRING", "enum": list(matching.PRIORITIES)}},
     },
-    "required": ["sec", "goals", "who"],
+    "required": ["sec", "goals"],
 }
 
 
@@ -198,7 +199,7 @@ def summary(a: dict) -> list[str]:
     """Ce am înțeles, în cuvinte, ca atletul să poată verifica."""
     out = [a["dom"] or ("Antrenor personal" if a["sec"] == "tr" else "Terapie")]
     out += [NEEDS[g] for g in a["goals"]]
-    if a["who"] != "adult":
+    if a["who"]:
         out.append(matching.AGES_LABEL[matching.AGE_OF[a["who"]]])
     if a["level"]:
         out.append(LEVELS[a["level"]])
