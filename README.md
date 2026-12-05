@@ -18,6 +18,7 @@ gim_app/          aplicația (Flask): cod, pagini, CSS, teste
   METODE.md       explicația algoritmilor, pentru juriu
 docs/
   SPEC_GIM.md     specificația produsului, așa cum e construit
+  METODE_FINAL.md cum funcționează site-ul, pe înțelesul tuturor
   SPEC.md, SPEC_COMPETITION.md   primele schițe (istoric)
 ```
 
@@ -44,4 +45,5 @@ Vercel → proiect cu **Root Directory `gim_app`**, preset **Flask**. Fiecare me
 ## Mai mult
 
 - Ce face produsul și de ce: [docs/SPEC_GIM.md](docs/SPEC_GIM.md)
-- Cum funcționează algoritmii: [gim_app/METODE.md](gim_app/METODE.md) și pagina `/tehnic` din aplicație
+- Cum funcționează site-ul, pe înțelesul tuturor: [docs/METODE_FINAL.md](docs/METODE_FINAL.md)
+- Detalii tehnice și formule: [gim_app/METODE.md](gim_app/METODE.md) și pagina `/tehnic` din aplicație

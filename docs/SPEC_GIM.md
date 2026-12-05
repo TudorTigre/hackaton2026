@@ -75,7 +75,7 @@ Real card payments, real emails, mobile apps, multiple languages, the ELO compet
 - Result: the top 5 with a percentage, reasons, and a "how we calculated" table.
 
 ### J3: Athlete books and pays [BUILT]
-1. On a profile: choose the service, then the day and a free hour (computed from the specialist's schedule: duration + break).
+1. On a profile: choose the service, then the day and a free hour (computed from the specialist's working days and hours, one session per hour).
 2. Choose where (with the address for gym sessions) and how to pay: **simulated card** (no card data asked, no money taken) [DEMO] or cash.
 3. **4-session package:** choose 4 different slots; they are booked together or not at all.
 4. "Programările mele" lists bookings; a booking can be cancelled until it starts.
