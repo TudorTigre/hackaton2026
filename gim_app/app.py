@@ -612,9 +612,9 @@ def progress_rows(evals: list, cats: dict, last: int = 8) -> dict:
         ups = sum(1 for m in marks if m == "up")
         latest = next((m for m in reversed(marks) if m), None)
         if ups and ups * 2 >= len([m for m in marks if m]):
-            trend = f"↑ {ups} din {len([m for m in marks if m])} în progres"
+            trend = f"{ups} din {len([m for m in marks if m])} în progres"
         else:
-            trend = {"up": "↑ în progres", "same": "→ stabil", "down": "↓ de lucrat"}.get(latest, "")
+            trend = {"up": "în progres", "same": "stabil", "down": "de lucrat"}.get(latest, "")
         rows.append({"label": label, "marks": marks, "trend": trend})
     return {"cols": [when(e) for e in evals], "rows": rows,
             "notes": [(when(e), e["note"]) for e in reversed(evals) if e["note"]]}
@@ -623,7 +623,7 @@ def progress_rows(evals: list, cats: dict, last: int = 8) -> dict:
 @app.route("/specialisti/programari/<int:bid>/evaluare", methods=["GET", "POST"])
 @role_required("specialist")
 def evaluate(bid):
-    """Evaluarea rapidă după ședință: un status (↑ → ↓) pe fiecare din cele 4 categorii, plus un rând opțional."""
+    """Evaluarea rapidă după ședință: un status (progres / stabil / de lucrat) pe fiecare din cele 4 categorii."""
     me = store.get_pro(owner())
     sid = 100000 + me["id"] if me else None
     b = store.get_booking_for_spec(sid, bid) if sid else None

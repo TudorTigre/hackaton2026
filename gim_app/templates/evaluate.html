@@ -11,7 +11,7 @@
  <form class="box evf" method="post">{{ csrf_field() }}
   {% for key, label in cats.items() %}
   <fieldset class="evr"><legend>{{ label }}</legend>
-   <div class="evo">{% for k, v in EVAL_STATUS.items() %}<label class="ev e-{{ k }}"><input type="radio" name="{{ key }}" value="{{ k }}"{{ ' checked' if prev and prev.data.get(key) == k }} required><span>{{ v[0] }} {{ v[1] }}</span></label>{% endfor %}</div>
+   <div class="evo">{% for k, v in EVAL_STATUS.items() %}<label class="ev e-{{ k }}"><input type="radio" name="{{ key }}" value="{{ k }}"{{ ' checked' if prev and prev.data.get(key) == k }} required><span><i class="pd p-{{ k }}"></i>{{ v[1] }}</span></label>{% endfor %}</div>
   </fieldset>
   {% endfor %}
   <label class="lb2" for="nota">Un rând pentru {{ b.name.split()[0] }} (opțional)</label>

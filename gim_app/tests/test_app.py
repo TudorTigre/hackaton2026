@@ -797,7 +797,7 @@ def test_evaluation_and_progress():
     assert "a evaluat ședința" in athlete.get("/notificari").get_data(as_text=True)
     prog = athlete.get("/progres").get_data(as_text=True)
     assert "Progresul meu" in prog and "Andrei Popescu" in prog and prog.count('class="pd p-up"') >= 5 and "Bun început." in prog
-    assert "↑ 2 din 2 în progres" in prog                                               # rezistența: progres de două ori
+    assert "2 din 2 în progres" in prog and "↑" not in prog                                               # rezistența: progres de două ori
     assert athlete.get(f"/specialisti/programari/{b2}/evaluare").status_code == 403     # atletul nu evaluează
     other.post("/cont-nou?rol=specialist", data={"name": "Spec Strain", "email": "strain@test.ro", "password": "parolabuna1", **AGREE})
     assert other.get(f"/specialisti/programari/{b2}/evaluare").status_code == 404       # alt specialist nu vede

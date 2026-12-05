@@ -136,7 +136,7 @@ FORMATS = {"individual": "Individual", "grup": "În grup mic"}
 # Evaluarea după ședință: 4 categorii fixe pe tip de specialist, fiecare cu un status simplu.
 EVAL_CATS = {"tr": {"tehnica": "Tehnică", "forta": "Forță", "rezistenta": "Rezistență", "atitudine": "Atitudine"},
              "te": {"durere": "Durere", "mobilitate": "Mobilitate", "forta": "Forță", "acasa": "Exerciții acasă"}}
-EVAL_STATUS = {"up": ("↑", "Progres"), "same": ("→", "Stabil"), "down": ("↓", "De lucrat")}
+EVAL_STATUS = {"up": ("turcoaz", "Progres"), "same": ("galben", "Stabil"), "down": ("gri", "De lucrat")}   # (culoare, nume)
 OUTDOOR = {"Fotbal", "Atletism", "Ciclism", "Schi", "Escaladă", "Tenis", "Padel", "Rugby", "Volei", "CrossFit"}
 HOME_OK = {"Fitness", "Yoga", "Pilates", "Box", "Kickboxing", "Kinetoterapie", "Masaj sportiv", "Fizioterapie"}
 ONLINE_OK = {"Psihologie sportivă", "Nutriție sportivă", "Yoga", "Fitness", "Pilates"}
