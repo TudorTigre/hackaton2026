@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Cum funcționează GIM{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap">
+ <h1>Cum funcționează GIM</h1>
+ <p class="lead">Cifrele de mai jos sunt calculate live, la fiecare încărcare a paginii. Toți algoritmii sunt scriși de noi în Python, fără biblioteci de machine learning sau de căutare. Detalii în <code>METODE.md</code>.</p>
+ <div class="pro">
+  <div class="box">
+   <h2>Căutare BM25 cu toleranță la greșeli</h2><p>Index inversat construit o dată la pornire.</p>
+   <table class="tt"><tr><td>Profiluri indexate</td><td class="num">{{ docs }}</td></tr>
+    <tr><td>Cuvinte distincte în index</td><td class="num">{{ terms }}</td></tr>
+    <tr><td>Lungime medie profil (cuvinte ponderate)</td><td class="num">{{ avgdl }}</td></tr>
+    <tr><td>„kinetoterapet genunchi Iasi” (cu greșeală)</td><td class="num">{{ sample_hits }} rezultate · {{ search_ms }} ms</td></tr></table>
+  </div>
+  <div class="box">
+   <h2>Asistent: Naive Bayes</h2><p>Clasificator antrenat pe {{ nb_phrases }} fraze în română, 8 intenții.</p>
+   <table class="tt"><tr><td>Vocabular (cuvinte, perechi, bucăți de 4 litere)</td><td class="num">{{ nb_vocab }}</td></tr>
+    <tr><td>Acuratețe „leave-one-out” pe fraze nevăzute</td><td class="num"><b>{{ nb_acc }}%</b></td></tr>
+    <tr><td>Ghicit la întâmplare (8 intenții)</td><td class="num">12,5%</td></tr></table>
+   <table class="tt" style="margin-top:12px"><tr><th>Mesaj</th><th>Intenție</th><th class="num">Încredere</th></tr>
+    {% for t, l, p in examples %}<tr><td>{{ t }}</td><td>{{ l }}</td><td class="num">{{ p }}%</td></tr>{% endfor %}</table>
+  </div>
+  <div class="box">
+   <h2>Zona atletului: haversine</h2><p>„În zona ta” = cel mult {{ radius }} km în linie dreaptă, pe sferă. {{ cities }} orașe cunoscute.</p>
+   <table class="tt"><tr><th>Lângă Voluntari</th><th class="num">Distanță</th></tr>
+    {% for c, d in voluntari %}<tr><td>{{ c }}</td><td class="num">{{ '%.1f' % d }} km</td></tr>{% endfor %}</table>
+  </div>
+  <div class="box">
+   <h2>Scor de recomandare</h2><p>Medie bayesiană a notelor (prior {{ prior }} recenzii, media generală {{ mean }}) + semnale ponderate.</p>
+   <table class="tt">{% for k, v in weights.items() %}<tr><td>{{ {'rating':'Nota ajustată bayesian','verified':'Profil verificat','availability':'Loc liber curând','match':'Potrivire cu obiectivele / textul'}[k] }}</td><td class="num">{{ (v*100)|int }}%</td></tr>{% endfor %}</table>
+   <h2 style="font-size:17px;margin:18px 0 8px">Cache pentru „primul loc liber”</h2>
+   <table class="tt"><tr><td>Răspunsuri din cache</td><td class="num">{{ cache.hits }}</td></tr><tr><td>Calculate</td><td class="num">{{ cache.misses }}</td></tr>
+    <tr><td>Rata de reușită</td><td class="num">{{ ((cache.hits / (cache.hits + cache.misses) * 100) if (cache.hits + cache.misses) else 0)|round(1) }}%</td></tr></table>
+  </div>
+  <div class="box wide">
+   <h2>Securitate</h2>
+   <table class="tt">
+    <tr><td>CSRF</td><td>Token secret în fiecare formular, comparat în timp constant</td></tr>
+    <tr><td>Fără JavaScript + CSP <code>script-src 'none'</code></td><td>Browserul refuză orice script injectat: atacurile XSS nu pot rula</td></tr>
+    <tr><td>Rate limiting (token bucket)</td><td>Asistent: 12 mesaje în rafală, apoi 1 la 2 s · Programări: 6, apoi 1 la 20 s</td></tr>
+    <tr><td>SQL parametrizat + index unic</td><td>Fără SQL injection; aceeași oră nu poate fi rezervată de două ori, nici la cereri simultane</td></tr>
+    <tr><td>Documente: magic bytes + SHA-256</td><td>Tipul real al fișierului e citit din conținut; aceeași diplomă pe două conturi e semnalată</td></tr>
+   </table>
+  </div>
+ </div>
+</div></main>
+{% endblock %}

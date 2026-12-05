@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ other }} — Inbox GIM{% endblock %}
+{% block sec %}{{ s.sec if s else 'tr' }}{% endblock %}
+{% block body %}
+<main class="wrap">
+ <a class="back" href="{{ url_for('inbox_list') }}">‹ Inbox</a>
+ <section class="chat page" aria-label="Conversație cu {{ other }}">
+  <header class="ch"><div class="cav">{{ other.split()|map('first')|join('') }}</div><div><b>{{ other }}</b><small>{% if s and side == 'user' %}{{ s.role }} · {{ s.city }}{% else %}Atlet{% endif %}</small></div>
+   {% if s and side == 'user' %}<a class="btn gh" style="margin-left:auto;min-height:38px" href="{{ url_for('book', sid=s.id) }}">Programează-te</a>{% endif %}</header>
+  <div class="cm" aria-live="polite">
+   {% if msg %}<div class="flash err">{{ msg }}</div>{% endif %}
+   {% for m in msgs %}
+    <div class="msg {{ 'u' if m.sender == side else 'b' }}{{ ' w' if m.sender == 'auto' }}">{{ m.body }}<br><small style="opacity:.7">{{ m.created[11:16] }} · {{ m.created[8:10] }}.{{ m.created[5:7] }}</small></div>
+   {% else %}
+    <p class="hint" style="text-align:center">Scrie primul mesaj. {% if side == 'user' %}Fără telefoane, fără mesaje după program: specialistul îți răspunde în orele lui de lucru.{% endif %}</p>
+   {% endfor %}
+   {% if quiet %}<p class="hint" style="text-align:center">🌙 {{ quiet }}</p>{% endif %}
+   <span id="jos"></span>
+  </div>
+  <form class="cf" method="post">{{ csrf_field() }}<input name="body" placeholder="Scrie un mesaj…" autocomplete="off" aria-label="Mesaj" maxlength="2000" required autofocus><button class="btn" aria-label="Trimite">➤</button></form>
+  <p class="cn">Pagina se actualizează când trimiți un mesaj sau o reîncarci.</p>
+ </section>
+</main>
+{% endblock %}

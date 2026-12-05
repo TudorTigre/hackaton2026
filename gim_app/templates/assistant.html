@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_card.html" import badge with context %}
+{% block title %}Asistentul GIM{% endblock %}
+{% block body %}
+<main class="wrap">
+ <section class="chat page" aria-label="Asistentul GIM">
+  <header class="ch"><div class="cav">G</div><div><b>Asistentul GIM</b><small>Te trimite la specialistul potrivit</small></div>
+   <form method="post" style="margin-left:auto">{{ csrf_field() }}<button class="x" name="reset" value="1" aria-label="Ia-o de la capăt" title="Ia-o de la capăt">↺</button></form></header>
+  <div class="cm" aria-live="polite">
+   {% for m in st.msgs %}
+   <div class="msg {{ m.who }}{{ ' w' if m.warn }}">
+    {{ m.text }}
+    {% if m.nlu %}<br><small style="opacity:.8">{{ m.nlu }}</small>{% endif %}
+    {% if m.bullets %}<br>{% for b in m.bullets %}• {{ b }}<br>{% endfor %}{% endif %}
+    {% if m.alt %}<br><span style="font-size:13.5px">Te poate ajuta și: <b>{{ m.alt }}</b>.</span>{% endif %}
+    {% for sid in m.cards or [] %}{% set s = BY_ID[sid] %}{% set nf = next_free(s) %}
+     <a class="mc" href="{{ url_for('profile', sid=s.id) }}"><div class="av">{{ s.initials }}</div><div><b>{{ s.name }} {% if s.ver %}{{ badge() }}{% endif %}</b><span>{{ s.role }} · {{ s.city }}{% if m.dist and m.dist[sid|string] %} ({{ m.dist[sid|string] }} km){% endif %} · ★ {{ s.rate }}</span><br><span style="color:var(--ac);font-weight:700">{{ 'Liber: ' ~ nf.label if nf else 'Complet' }}</span></div><em>{{ s.price }} lei{% if m.match %}<br><small style="color:var(--te)">potrivire {{ m.match[sid|string] }}%</small>{% endif %}</em></a>
+    {% endfor %}
+    {% if m.apply %}<a class="btn" href="{{ m.apply }}">{{ m.apply_label }}</a>{% endif %}
+   </div>
+   {% endfor %}
+   <span id="jos"></span>
+  </div>
+  <form method="post" class="cc">{{ csrf_field() }}{% for c in st.chips %}<button class="chip" name="q" value="{{ c }}">{{ c }}</button>{% endfor %}</form>
+  <form class="cf" method="post">{{ csrf_field() }}<input name="q" placeholder="Scrie aici, ex. mă doare genunchiul" autocomplete="off" aria-label="Mesaj" autofocus><button class="btn" aria-label="Trimite">➤</button></form>
+  <p class="cn">Asistentul nu pune diagnostice. În caz de urgență sună la 112.</p>
+ </section>
+</main>
+{% endblock %}

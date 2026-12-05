@@ -1,0 +1,2 @@
+{% extends "base.html" %}
+{% block body %}<main class="page"><div class="wrap"><h1>Nu ai acces aici</h1><p class="lead">Pagina e pentru alt tip de cont{% if me_user %} (ești conectat ca {{ ROLES[me_user.role]|lower }}){% endif %}.</p><a class="btn" href="{{ url_for('home') }}">Înapoi la căutare</a></div></main>{% endblock %}

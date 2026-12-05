@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Intră în cont — GIM{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap auth">
+ <div class="authc">
+  <h1>Bine ai venit pe GIM</h1>
+  <p class="lead">Antrenori și terapeuți verificați, programări fără apeluri. Intră în cont ca să continui: un singur login pentru toate tipurile de cont, iar după autentificare ajungi direct în zona ta.</p>
+  <div class="roles3">
+   <div><b>Atlet</b><span>Programări, Inbox cu specialiștii, notificări</span></div>
+   <div><b>Specialist</b><span>Profil, program, programări primite, mesaje</span></div>
+   <div><b>Admin</b><span>Verificarea documentelor, conturi, statistici</span></div>
+  </div>
+  {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('login') }}" class="authf">{{ csrf_field() }}
+   {% if nxt %}<input type="hidden" name="next" value="{{ nxt }}">{% endif %}
+   <label class="lb2" for="email">Email</label><input class="inp" id="email" name="email" type="email" autocomplete="email" value="{{ email }}" required>
+   <label class="lb2" for="password">Parolă</label><input class="inp" id="password" name="password" type="password" autocomplete="current-password" required>
+   <button class="btn" type="submit">Intră în cont</button>
+  </form>
+  <p class="hint" style="font-size:15px">Nu ai cont? <a href="{{ url_for('register', rol='user') }}">Cont de atlet</a> · <a href="{{ url_for('register', rol='specialist') }}">Cont de specialist</a></p>
+ </div>
+ {% if demo %}
+ <aside class="demo">
+  <h2>Conturi demo</h2>
+  <p class="hint">Pentru prezentare. Parola pentru toate: <code>{{ demo_pw }}</code></p>
+  {% for email, r, name in demo %}
+  <form method="post" action="{{ url_for('login') }}">{{ csrf_field() }}<input type="hidden" name="email" value="{{ email }}"><input type="hidden" name="password" value="{{ demo_pw }}">{% if nxt %}<input type="hidden" name="next" value="{{ nxt }}">{% endif %}
+   <button class="demob" type="submit"><b>{{ ROLES[r] }}</b><span>{{ name }} · {{ email }}</span><em>Intră →</em></button></form>
+  {% endfor %}
+ </aside>
+ {% endif %}
+</div></main>
+{% endblock %}

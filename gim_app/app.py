@@ -1,0 +1,687 @@
+"""GIM (Get in Motion) — aplicația web, în Python cu Flask.
+
+Pornire:  python app.py   apoi deschide http://127.0.0.1:5000
+Metodele folosite sunt explicate în METODE.md.
+"""
+import os
+import secrets
+import time
+from datetime import timedelta
+
+from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
+
+from accounts import owner, role_required
+
+import accounts
+import assistant
+import data
+import inbox
+import geo
+import matching
+import nlu
+import ranking
+import security
+import search_engine
+import store
+from data import (AGES, BY_ID, CITIES, DAY_LONG, DAY_SHORT, FORMATS, LEVELS, MONTHS, NEEDS, PLACES, SEC,
+                  SPECIALISTS, STYLES, TIMES, all_roles)
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("GIM_SECRET_KEY")
+if not app.secret_key:
+    if os.environ.get("VERCEL"):                       # online, o cheie aleasă la întâmplare la fiecare pornire ar deloga utilizatorii
+        raise RuntimeError("Lipsește GIM_SECRET_KEY în setările Vercel (Environment Variables).")
+    app.secret_key = secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=180),
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,              # documente de cel mult 10 MB
+)
+store.init_db()
+accounts.init_accounts()
+inbox.init_inbox()
+for _row in store.load_pros():                         # specialiștii înregistrați prin formular
+    data.upsert_registered(_row)
+
+
+def _register_demo_pro(uid: int) -> None:
+    """Profilul public al antrenorului demo (cont antrenor@gim.ro)."""
+    profile = {"sec": "tr", "dom": "Fitness", "name": "Andrei Popescu", "city": "București", "role": "Personal trainer",
+               "price": 160, "years": 8, "needs": ["s", "i", "p"], "levels": ["incepator", "intermediar", "avansat"],
+               "ages": ["adolescenti", "adulti"], "style": "exigent", "places": ["sala", "domiciliu"],
+               "formats": ["individual", "grup"], "ver": True,
+               "about": "Antrenamente de forță și slăbire cu plan clar și progres măsurat săptămânal.",
+               "schedule": store.get_schedule(f"u{uid}")}
+    row = store.save_pro(f"u{uid}", profile)
+    accounts.set_spec(uid, data.upsert_registered(row).id)
+
+
+accounts.seed_demo(_register_demo_pro)
+search_engine.rebuild()
+_seen_version = [store.shared_version()]
+
+
+def sync_shared_state() -> None:
+    """Pe Vercel rulează mai multe copii ale aplicației. Dacă alta a salvat un specialist sau o programare,
+    reîncărcăm specialiștii din baza de date și golim cache-ul orelor libere (o interogare mică pe cerere)."""
+    v = store.shared_version()
+    if v != _seen_version[0]:
+        for row in store.load_pros():
+            data.upsert_registered(row)
+        search_engine.rebuild()
+        store._version[0] += 1
+        _seen_version[0] = v
+
+
+PUBLIC = {"login", "register", "static"}               # singurele pagini disponibile fără cont
+
+
+@app.before_request
+def protect():
+    request.started = time.perf_counter()
+    if request.endpoint != "static":
+        sync_shared_state()
+    if request.method == "POST" and not request.path.startswith("/api/") and not app.config.get("CSRF_DISABLED"):
+        security.check_csrf()
+    if request.endpoint not in PUBLIC and not accounts.current_user():
+        if request.path.startswith("/api/"):
+            return jsonify({"eroare": "autentificare necesară"}), 401
+        nxt = request.full_path.rstrip("?") if request.method == "GET" and request.path != "/" else None
+        return redirect(url_for("login", next=nxt))
+
+
+@app.after_request
+def headers(resp):
+    started = getattr(request, "started", None)
+    if started:
+        resp.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - started) * 1000:.1f}"
+    return security.add_headers(resp)
+
+
+@app.context_processor
+def globals_for_templates():
+    def badge():
+        today = store.today().isoformat()
+        return sum(1 for b in store.my_bookings(owner()) if b["day"] >= today)
+    user = accounts.current_user()
+    return {"me_user": user, "ROLES": accounts.ROLES, "badges": inbox.unread(user) if user else {},
+            "NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
+            "csrf_field": security.csrf_field, "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
+            "TIMES": TIMES, "FORMATS": FORMATS, "PRIORITIES": matching.PRIORITIES, "CRITERIA": matching.CRITERIA,
+            "ALL_CITIES": sorted(geo.CITY_COORDS), "today_iso": store.today().isoformat()}
+
+
+# ---------- căutare ----------
+
+def run_search(a):
+    """Filtre + căutare BM25 + scor de recomandare. Folosit de pagină și de API."""
+    sec = a.get("sec") if a.get("sec") in SEC else "tr"
+    dom = a.get("dom") if a.get("dom") in SEC[sec]["dom"] else ""
+    roles = all_roles(sec, dom)
+    role = a.get("role") if a.get("role") in roles else ""
+    city = a.get("city") if a.get("city") in CITIES else ""
+    needs = [n for n in a.getlist("need") if n in NEEDS]
+    try:
+        max_price = max(60, min(350, int(a.get("max", 350))))
+    except ValueError:
+        max_price = 350
+    verified = a.get("ver") == "1"
+    q = a.get("q", "").strip()[:80]
+    sort = a.get("sort") if a.get("sort") in ("rec", "soon", "price", "rate") else "rec"
+
+    relevance = search_engine.INDEX.search(q) if q else None          # {id: 0..1}; doar profilurile care se potrivesc textului
+    rows = []
+    for s in SPECIALISTS:
+        if s.sec != sec or (dom and s.dom != dom) or (role and s.role != role) or (city and s.city != city) \
+                or s.price > max_price or (verified and not s.ver) or not all(n in s.needs for n in needs):
+            continue
+        if relevance is not None and s.id not in relevance:
+            continue
+        nf = store.next_free(s)
+        sc = ranking.score(s, nf, needs, relevance.get(s.id) if relevance is not None else None)
+        rows.append({"s": s, "nf": nf, "score": sc, "why": ranking.explain(s, nf)})
+    for r in rows:                                      # cu text în căutare, relevanța BM25 contează cel mai mult
+        r["rank"] = .6 * relevance[r["s"].id] + .4 * r["score"] if relevance is not None else r["score"]
+    keys = {"rec": lambda r: -r["rank"], "price": lambda r: r["s"].price,
+            "rate": lambda r: -ranking.bayesian_rating(r["s"].rate, r["s"].revs),
+            "soon": lambda r: r["nf"]["i"] * 24 + r["nf"]["h"] if r["nf"] else 999}
+    rows.sort(key=keys[sort])
+    f = dict(sec=sec, dom=dom, role=role, city=city, needs=needs, max=max_price, ver=verified, q=q, sort=sort)
+    return rows, roles, f
+
+
+@app.get("/")
+def home():
+    if request.args.get("skip"):
+        session["seen_quiz"] = True
+    elif not session.get("seen_quiz") and not request.args:
+        return redirect(url_for("start"))               # la prima vizită: alegi serviciul, apoi Survey-ul
+    rows, roles, f = run_search(request.args)
+    counts = {k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC}
+    return render_template("search.html", rows=rows, roles=roles, cities=CITIES, f=f, counts=counts, view="cauta")
+
+
+# ---------- Survey (fost „Test de potrivire”) ----------
+
+@app.get("/start")
+def start():
+    """Primul ecran: atletul alege serviciul (antrenor personal sau terapie), apoi primește Survey-ul potrivit."""
+    return render_template("start.html", view="survey",
+                           counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
+
+
+@app.get("/potrivire")
+@app.get("/potrivire/rezultate")
+def old_quiz_urls():
+    """Linkurile vechi („Test”) duc la noul Survey."""
+    return redirect(url_for("quiz_results" if request.path.endswith("rezultate") else "quiz", **request.args))
+
+
+@app.route("/survey", methods=["GET", "POST"])
+def quiz():
+    session["seen_quiz"] = True
+    if request.method == "POST":
+        session["quiz"] = matching.parse(request.form)
+        return redirect(url_for("quiz_results"))
+    prev = session.get("quiz") or {}
+    sec = request.args.get("sec") or prev.get("sec")
+    if sec not in SEC:
+        return redirect(url_for("start"))               # Survey-ul vine după alegerea serviciului
+    a = prev if prev.get("sec") == sec else {}          # răspunsurile vechi doar dacă sunt pentru același serviciu
+    return render_template("quiz.html", a=a, sec=sec, view="survey")
+
+
+@app.get("/survey/rezultate")
+def quiz_results():
+    a = session.get("quiz")
+    if not a:
+        return redirect(url_for("quiz"))
+    res = matching.match(a)
+    params = [("sec", a["sec"]), ("dom", a["dom"]), ("city", a["city"] if a["city"] in CITIES else "")]
+    params += [("need", g) for g in a["goals"]]
+    if a["budget"]:
+        params.append(("max", a["budget"]))
+    return render_template("match.html", a=a, res=res, view="survey",
+                           search_url=url_for("home") + "?" + "&".join(f"{k}={v}" for k, v in params if v))
+
+
+# ---------- profil și programare ----------
+
+def get_spec(sid):
+    s = BY_ID.get(sid)
+    if not s:
+        abort(404)
+    return s
+
+
+def services(s):
+    return [("Ședință individuală · 60 min", s.price),
+            ("Evaluare inițială · 45 min", int(s.price * .7 / 10 + .5) * 10),
+            ("Pachet 4 ședințe · 60 min", int(s.price * 3.6 / 10 + .5) * 10)]
+
+
+@app.get("/specialist/<int:sid>")
+def profile(sid):
+    s = get_spec(sid)
+    return render_template("profile.html", s=s, nf=store.next_free(s),
+                           bayes=round(ranking.bayesian_rating(s.rate, s.revs), 2), view="cauta")
+
+
+@app.route("/specialist/<int:sid>/programare", methods=["GET", "POST"])
+def book(sid):
+    s = get_spec(sid)
+    svcs = services(s)
+    a = request.args
+    raw_svc = request.form.get("svc") or a.get("svc", "0")      # la trimitere contează alegerea din formular
+    svc = int(raw_svc) if raw_svc.isdigit() and int(raw_svc) < 3 else 0
+    nf = store.next_free(s)
+    day = int(a["zi"]) if a.get("zi", "").isdigit() and int(a["zi"]) < 14 else (nf["i"] if nf else 0)
+    hour = int(a["ora"]) if a.get("ora", "").isdigit() else None
+    error = None
+
+    user = accounts.current_user()
+    if request.method == "POST":
+        if not user:
+            return redirect(url_for("login", next=request.full_path.rstrip("?")))
+        if user["role"] != "user":
+            abort(403)
+        name = request.form.get("nume", "").strip()[:80] or user["name"]
+        if not security.BOOKING_LIMIT.allow(owner()):
+            error = "Prea multe programări într-un timp scurt. Încearcă din nou peste un minut."
+        elif not name:
+            error = "Scrie-ți numele, ca specialistul să știe cine vine."
+        elif hour is None:
+            error = "Alege o oră."
+        else:
+            bid = store.create_booking(owner(), s, day, hour, svcs[svc][0], svcs[svc][1], name)
+            if bid:
+                b = store.get_booking(owner(), bid)
+                w = when(b)
+                inbox.notify(user["id"], "booking", f"Programare confirmată: {s.name}, {w['long']}, ora {hour}:00",
+                             url_for("my_bookings"))
+                inbox.notify_spec(s.id, "booking", f"Programare nouă: {name}, {w['long']}, ora {hour}:00, "
+                                                   f"{svcs[svc][0]}", url_for("pro") + "#programari")
+                return redirect(url_for("confirmed", bid=bid))
+            error = "Ora tocmai a fost ocupată. Alege alta."
+            hour = None
+
+    booked = store.booked_slots(s.id)
+    days = []
+    for i in range(14):
+        sl = store.slots(s, i, booked)
+        d = store.today() + timedelta(days=i)
+        free = sum(1 for x in sl if not x["taken"]) if sl else 0
+        days.append({"i": i, "short": "Azi" if i == 0 else DAY_SHORT[store.js_day(d)], "num": d.day,
+                     "mon": MONTHS[d.month - 1], "free": free, "open": sl is not None})
+    d = store.today() + timedelta(days=day)
+    return render_template("book.html", s=s, svcs=svcs, svc=svc, day=day, hour=hour, days=days,
+                           slots=store.slots(s, day, booked) or [], error=error, view="cauta", user=user,
+                           day_label=f"{DAY_LONG[store.js_day(d)]}, {d.day} {MONTHS[d.month - 1]}")
+
+
+def when(b):
+    d = store.date.fromisoformat(b["day"])
+    return {"short": DAY_SHORT[store.js_day(d)], "num": d.day, "mon": MONTHS[d.month - 1],
+            "long": f"{DAY_LONG[store.js_day(d)]}, {d.day} {MONTHS[d.month - 1]}", "hour": b["hour"]}
+
+
+@app.get("/confirmare/<int:bid>")
+@role_required("user")
+def confirmed(bid):
+    b = store.get_booking(owner(), bid)
+    if not b:
+        abort(404)
+    return render_template("confirmed.html", b=b, s=BY_ID[b["sid"]], when=when(b), view="programari")
+
+
+@app.get("/programari")
+@role_required("user")
+def my_bookings():
+    items = [(b, BY_ID[b["sid"]], when(b)) for b in store.my_bookings(owner())]
+    return render_template("bookings.html", items=items, view="programari", msg=request.args.get("msg"))
+
+
+@app.post("/programari/<int:bid>/anuleaza")
+@role_required("user")
+def cancel(bid):
+    b = store.get_booking(owner(), bid)
+    store.cancel_booking(owner(), bid)
+    if b:
+        w = when(b)
+        inbox.notify_spec(b["sid"], "cancel", f"{b['name']} a anulat programarea din {w['long']}, ora {b['hour']}:00",
+                          url_for("pro") + "#programari")
+    return redirect(url_for("my_bookings", msg="Programarea a fost anulată. Ora a redevenit liberă."))
+
+
+# ---------- panoul specialistului ----------
+
+def pro_context(me, errors=(), msg=None):
+    sch = store.get_schedule(owner())
+    my_id = 100000 + me["id"] if me and me.get("id") else None
+    upcoming = [(b, when(b)) for b in store.bookings_for_spec(my_id)] if my_id else []
+    return dict(sch=sch, total=store.weekly_slots(sch), docs=store.documents(owner()), day_names=DAY_LONG,
+                order=[1, 2, 3, 4, 5, 6, 0], view="specialisti", msg=msg, me=me, my_id=my_id, errors=list(errors),
+                upcoming=upcoming)
+
+
+@app.get("/specialisti")
+@role_required("specialist")
+def pro():
+    return render_template("pro.html", **pro_context(store.get_pro(owner()), msg=request.args.get("msg")))
+
+
+def parse_pro(form) -> tuple[dict, list]:
+    """Validează formularul de înregistrare al specialistului."""
+    sec, _, dom = form.get("area", "").partition(":")
+    errors = []
+    if sec not in SEC or dom not in SEC.get(sec, {}).get("dom", {}):
+        errors.append("Alege sportul sau domeniul.")
+    name = " ".join(form.get("name", "").split())[:60]
+    if len(name.split()) < 2:
+        errors.append("Scrie numele complet (prenume și nume).")
+    city = geo.find_city(form.get("city", ""))
+    if not city:
+        errors.append("Alege un oraș din listă.")
+    price = form.get("price", "")
+    years = form.get("years", "")
+    p = {
+        "sec": sec if sec in SEC else "tr", "dom": dom, "name": name, "city": city or "",
+        "role": " ".join(form.get("role", "").split())[:60] or (f"Antrenor {dom.lower()}" if sec == "tr" else dom),
+        "price": int(price) if price.isdigit() and 30 <= int(price) <= 1000 else 0,
+        "years": int(years) if years.isdigit() and int(years) <= 60 else 0,
+        "needs": [n for n in form.getlist("needs") if n in NEEDS],
+        "levels": [x for x in form.getlist("levels") if x in LEVELS],
+        "ages": [x for x in form.getlist("ages") if x in AGES],
+        "style": form.get("style") if form.get("style") in STYLES else "",
+        "places": [x for x in form.getlist("places") if x in PLACES],
+        "formats": [x for x in form.getlist("formats") if x in FORMATS] or ["individual"],
+        "about": form.get("about", "").strip()[:600],
+    }
+    if not p["price"]:
+        errors.append("Prețul unei ședințe trebuie să fie între 30 și 1000 lei.")
+    for key, label in (("needs", "obiectiv"), ("levels", "nivel"), ("ages", "grupă de vârstă"), ("places", "loc")):
+        if not p[key]:
+            errors.append(f"Bifează cel puțin un {label}.")
+    if not p["style"]:
+        errors.append("Alege stilul tău de lucru.")
+    return p, errors
+
+
+@app.post("/specialisti/profil")
+@role_required("specialist")
+def save_pro_profile():
+    p, errors = parse_pro(request.form)
+    me = store.get_pro(owner())
+    if errors:
+        return render_template("pro.html", **pro_context(dict(me or {}, **p), errors)), 400
+    p["schedule"] = store.get_schedule(owner())
+    p["ver"] = bool(me and me.get("ver"))                 # verificarea o face doar adminul
+    row = store.save_pro(owner(), p)
+    s = data.upsert_registered(row)
+    accounts.set_spec(accounts.current_user()["id"], s.id)
+    search_engine.rebuild()
+    return redirect(url_for("profile", sid=s.id))
+
+
+# ---------- profil și programare ----------
+
+
+@app.post("/specialisti/program")
+@role_required("specialist")
+def save_schedule():
+    form, sch = request.form, store.get_schedule(owner())
+    for d in range(7):
+        day = sch["days"][str(d)]
+        day["on"] = form.get(f"on{d}") == "1"
+        for k in ("s", "e"):
+            v = form.get(f"{k}{d}", "")
+            day[k] = max(6, min(22, int(v))) if v.isdigit() else day[k]
+    sch["dur"] = int(form["dur"]) if form.get("dur") in ("45", "60", "90") else 60
+    sch["pause"] = int(form["pause"]) if form.get("pause") in ("0", "10", "15") else 15
+    sch["quiet"] = form.get("quiet") == "1"
+    store.save_schedule(owner(), sch)
+    me = store.get_pro(owner())
+    if me:                                              # profilul public folosește noul program
+        data.upsert_registered(store.save_pro(owner(), dict({k: v for k, v in me.items() if k not in ("id", "owner")},
+                                                             schedule=sch)))
+    bad = [DAY_LONG[d] for d in range(7) if sch["days"][str(d)]["on"] and sch["days"][str(d)]["e"] <= sch["days"][str(d)]["s"]]
+    msg = ("Ora de final trebuie să fie după ora de început: " + ", ".join(bad)) if bad else \
+        "Program salvat. Programările se fac automat în intervalele tale."
+    return redirect(url_for("pro", msg=msg) + "#program")
+
+
+@app.post("/specialisti/documente")
+@role_required("specialist")
+def upload():
+    files = [f for f in request.files.getlist("doc") if f and f.filename]
+    results = [f"{f.filename[:60]}: {store.add_document(owner(), f.filename[:120], f.read())}" for f in files]
+    return redirect(url_for("pro", msg=" · ".join(results) if results else "Alege un fișier."))
+
+
+@app.errorhandler(413)
+def too_big(_):
+    return redirect(url_for("pro", msg="Fișierul e prea mare: maximum 10 MB."))
+
+
+# ---------- asistentul ----------
+
+@app.route("/asistent", methods=["GET", "POST"])
+def chat():
+    me = owner()
+    st = store.load_chat(me) or assistant.new_state()
+    if request.method == "POST":
+        if request.form.get("reset"):
+            st = assistant.new_state()
+        elif not security.CHAT_LIMIT.allow(me):
+            assistant.bot(st, "Primesc prea multe mesaje deodată. Așteaptă câteva secunde și încearcă din nou.",
+                          st.get("chips", []))
+        else:
+            go = assistant.reply(st, request.form.get("q", ""))
+            if go:
+                store.save_chat(me, st)
+                return redirect(go)
+        st["msgs"] = st["msgs"][-60:]                     # conversația nu crește la nesfârșit
+        store.save_chat(me, st)
+        return redirect(url_for("chat") + "#jos")
+    store.save_chat(me, st)
+    return render_template("assistant.html", st=st, view="asistent")
+
+
+# ---------- conturi ----------
+
+LOGIN_LIMIT = security.TokenBucket(capacity=8, rate=0.1)   # 8 încercări, apoi una la 10 secunde
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    nxt = accounts.safe_next(request.values.get("next"))
+    if request.method == "POST":
+        if not LOGIN_LIMIT.allow(request.remote_addr or "?"):
+            error = "Prea multe încercări. Așteaptă un minut."
+        else:
+            user = accounts.authenticate(request.form.get("email", ""), request.form.get("password", ""))
+            if not user:
+                error = "Email sau parolă greșită."
+            elif not user["active"]:
+                error = "Contul e suspendat. Scrie-ne la suport."
+            else:
+                accounts.login(user)
+                return redirect(nxt or url_for(accounts.HOME[user["role"]]))
+    return render_template("login.html", error=error, nxt=nxt, email=request.form.get("email", ""), view="cont",
+                           demo=accounts.DEMO_ACCOUNTS if accounts.demo_enabled() else [],
+                           demo_pw=accounts.demo_password()), (401 if error else 200)
+
+
+@app.route("/cont-nou", methods=["GET", "POST"])
+def register():
+    errors, f = [], request.form
+    role = request.values.get("rol") if request.values.get("rol") in ("user", "specialist") else "user"
+    if request.method == "POST":
+        name, email, pw = " ".join(f.get("name", "").split()), f.get("email", ""), f.get("password", "")
+        if len(name) < 3:
+            errors.append("Scrie-ți numele.")
+        if "@" not in email or "." not in email.split("@")[-1]:
+            errors.append("Adresa de email nu pare corectă.")
+        if len(pw) < 8:
+            errors.append("Parola trebuie să aibă cel puțin 8 caractere.")
+        if not errors:
+            uid = accounts.create_user(email, pw, role, name)
+            if not uid:
+                errors.append("Există deja un cont cu acest email.")
+            else:
+                user = accounts.get_user(uid)
+                accounts.login(user)
+                inbox.notify(uid, "welcome", "Bine ai venit pe GIM!" + (
+                    " Completează-ți profilul ca să apari în căutări." if role == "specialist" else
+                    " Fă Survey-ul ca să găsești specialistul potrivit."),
+                    url_for("pro") if role == "specialist" else url_for("start"))
+                return redirect(url_for(accounts.HOME[role]))
+    return render_template("register.html", errors=errors, role=role, f=f, view="cont")
+
+
+@app.post("/logout")
+def logout():
+    accounts.logout()
+    return redirect(url_for("home", skip=1))
+
+
+@app.get("/cont")
+@role_required("user", "specialist", "admin")
+def account():
+    return render_template("account.html", view="cont")
+
+
+# ---------- inbox și notificări ----------
+
+@app.get("/inbox")
+@role_required("user", "specialist")
+def inbox_list():
+    user = accounts.current_user()
+    convs = inbox.conversations(user)
+    for c in convs:
+        c["spec"] = BY_ID.get(c["spec_id"])
+        c["user"] = accounts.get_user(c["user_id"])
+    return render_template("inbox.html", convs=convs, view="inbox")
+
+
+@app.route("/inbox/<int:cid>", methods=["GET", "POST"])
+@role_required("user", "specialist")
+def inbox_thread(cid):
+    user = accounts.current_user()
+    conv = inbox.conversation(cid, user)
+    if not conv:
+        abort(404)
+    if request.method == "POST":
+        if not security.CHAT_LIMIT.allow(owner()):
+            return redirect(url_for("inbox_thread", cid=cid, msg="Prea multe mesaje. Așteaptă câteva secunde."))
+        inbox.send(conv, user, request.form.get("body", ""))
+        return redirect(url_for("inbox_thread", cid=cid) + "#jos")
+    inbox.mark_read(cid, inbox.side_of(user))
+    s = BY_ID.get(conv["spec_id"])
+    other = s.name if user["role"] == "user" else accounts.get_user(conv["user_id"])["name"]
+    quiet = None
+    if user["role"] == "user" and s and accounts.user_for_spec(s.id):
+        nxt = inbox.next_work_time(s, store.now())
+        if nxt > store.now():
+            quiet = f"{s.name} e acum în afara programului. Primește notificarea {store.day_name((nxt.date() - store.today()).days).lower()} la {nxt.hour}:00."
+    return render_template("thread.html", conv=conv, msgs=inbox.messages(cid), s=s, other=other, quiet=quiet,
+                           side=inbox.side_of(user), view="inbox", msg=request.args.get("msg"))
+
+
+@app.post("/specialist/<int:sid>/mesaj")
+def message_specialist(sid):
+    s = get_spec(sid)
+    user = accounts.current_user()
+    if not user:
+        return redirect(url_for("login", next=url_for("profile", sid=sid)))
+    if user["role"] != "user":
+        abort(403)
+    cid = inbox.get_or_create(user["id"], s.id)
+    body = request.form.get("body", "").strip()
+    if body:
+        inbox.send(inbox.conversation(cid, user), user, body)
+    return redirect(url_for("inbox_thread", cid=cid) + "#jos")
+
+
+@app.get("/notificari")
+@role_required("user", "specialist", "admin")
+def notifications():
+    user = accounts.current_user()
+    items, waiting = inbox.notifications(user["id"])
+    inbox.mark_notifications_read(user["id"])
+    return render_template("notifications.html", items=items, waiting=waiting, icons=inbox.ICONS, view="notificari")
+
+
+# ---------- panoul de admin ----------
+
+@app.get("/admin")
+@role_required("admin")
+def admin():
+    users = accounts.all_users()
+    owners = {f"u{u['id']}": u for u in users}
+    docs = store.all_documents()
+    for d in docs:
+        d["user"] = owners.get(d["owner"])
+    counts = {r: sum(1 for u in users if u["role"] == r) for r in accounts.ROLES}
+    return render_template("admin.html", users=users, docs=docs, counts=counts, st=store.stats(), view="admin",
+                           demo_specs=sum(1 for s in SPECIALISTS if s.demo), msg=request.args.get("msg"))
+
+
+@app.post("/admin/documente/<int:doc_id>")
+@role_required("admin")
+def admin_document(doc_id):
+    ok = request.form.get("decizie") == "aproba"
+    doc = store.set_document_status(doc_id, "Verificat" if ok else "Respins de admin")
+    if doc and doc["owner"].startswith("u"):
+        uid = int(doc["owner"][1:])
+        pro = store.get_pro(doc["owner"])
+        if ok and pro:                                    # primul document aprobat → insigna „Verificat”
+            row = store.save_pro(doc["owner"], dict({k: v for k, v in pro.items() if k not in ("id", "owner")}, ver=True))
+            data.upsert_registered(row)
+        inbox.notify(uid, "verify" if ok else "reject",
+                     f"Documentul „{doc['title']}” a fost {'aprobat. Profilul tău e verificat' if ok else 'respins. Încarcă o variantă clară'}.",
+                     url_for("pro"))
+    return redirect(url_for("admin", msg="Decizie salvată.") + "#documente")
+
+
+@app.post("/admin/utilizatori/<int:uid>")
+@role_required("admin")
+def admin_user(uid):
+    accounts.set_active(uid, request.form.get("activ") == "1")
+    return redirect(url_for("admin", msg="Cont actualizat.") + "#utilizatori")
+
+
+@app.errorhandler(403)
+def forbidden(_):
+    return render_template("403.html", view=""), 403
+
+
+# ---------- API JSON (pentru o viitoare aplicație mobilă) ----------
+
+def spec_json(s, nf=None, score=None):
+    return {"id": s.id, "nume": s.name, "sectiune": s.sec, "domeniu": s.dom, "tip": s.role, "oras": s.city,
+            "pret": s.price, "nota": s.rate, "recenzii": s.revs,
+            "nota_bayesiana": round(ranking.bayesian_rating(s.rate, s.revs), 3),
+            "verificat": s.ver, "obiective": [NEEDS[n] for n in s.needs],
+            "primul_loc_liber": nf["label"] if nf else None, "scor": score}
+
+
+@app.get("/api/specialisti")
+def api_search():
+    rows, _, f = run_search(request.args)
+    return jsonify({"filtre": f, "total": len(rows),
+                    "rezultate": [spec_json(r["s"], r["nf"], r["score"]) for r in rows[:50]]})
+
+
+@app.get("/api/specialisti/<int:sid>/sloturi")
+def api_slots(sid):
+    s = get_spec(sid)
+    zi = request.args.get("zi", "0")
+    i = int(zi) if zi.isdigit() and int(zi) < 14 else 0
+    return jsonify({"specialist": spec_json(s, store.next_free(s)), "zi": i, "sloturi": store.slots(s, i)})
+
+
+@app.post("/api/asistent")
+def api_chat():
+    # Fără token CSRF aici: un site străin nu poate trimite JSON fără o cerere CORS „preflight”, pe care nu o permitem.
+    if not request.is_json:
+        abort(415)
+    me = owner()
+    if not security.CHAT_LIMIT.allow(me):
+        return jsonify({"eroare": "prea multe mesaje"}), 429
+    st = store.load_chat(me) or assistant.new_state()
+    before = len(st["msgs"])
+    go = assistant.reply(st, str(request.json.get("mesaj", "")))
+    store.save_chat(me, st)
+    return jsonify({"mesaje": st["msgs"][before:], "optiuni": st["chips"], "redirectionare": go})
+
+
+# ---------- pagina tehnică pentru juriu ----------
+
+@app.get("/tehnic")
+def tech():
+    t0 = time.perf_counter()
+    sample = search_engine.INDEX.search("kinetoterapet genunchi Iasi")         # cu o greșeală de scriere intenționată
+    search_ms = (time.perf_counter() - t0) * 1000
+    examples = []
+    for text in ["mă doare genunchiul când alerg", "vreau să slăbesc 5 kile", "am emoții mari la concursuri",
+                 "mi-am rupt ligamentele la fotbal", "fiica mea vrea la înot"]:
+        label, p = nlu.MODEL.predict(text)
+        examples.append((text, nlu.INTENT_NAMES.get(label, "—"), round(p * 100)))
+    return render_template(
+        "tech.html", view="", search_ms=round(search_ms, 2), sample_hits=len(sample),
+        terms=len(search_engine.INDEX.postings), avgdl=round(search_engine.INDEX.avgdl, 1), docs=search_engine.INDEX.n,
+        nb_vocab=len(nlu.MODEL.vocab), nb_acc=nlu.CV_ACCURACY, nb_phrases=nlu.MODEL.n_docs, examples=examples,
+        cache=store._next_free_cached.cache_info(), cities=len(geo.CITY_COORDS), radius=geo.RADIUS_KM,
+        voluntari=sorted(geo.nearby("Voluntari").items(), key=lambda x: x[1]), mean=round(ranking.GLOBAL_MEAN, 3),
+        weights=ranking.WEIGHTS, prior=ranking.PRIOR_REVIEWS)
+
+
+@app.errorhandler(404)
+def not_found(_):
+    return render_template("404.html", view=""), 404
+
+
+if __name__ == "__main__":
+    app.run(debug=os.environ.get("GIM_DEBUG") == "1")

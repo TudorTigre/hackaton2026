@@ -1,0 +1,15 @@
+{% macro area_select(name, current, first_tr, first_te) %}
+<select name="{{ name }}" id="{{ name }}" class="inp">
+ {% if first_tr %}<option value="tr:"{{ ' selected' if current=='tr:' }}>{{ first_tr }}</option>{% endif %}
+ <optgroup label="Antrenor">{% for d in SEC.tr.dom %}<option value="tr:{{ d }}"{{ ' selected' if current=='tr:'~d }}>{{ d }}</option>{% endfor %}</optgroup>
+ {% if first_te %}<option value="te:"{{ ' selected' if current=='te:' }}>{{ first_te }}</option>{% endif %}
+ <optgroup label="Terapeut">{% for d in SEC.te.dom %}<option value="te:{{ d }}"{{ ' selected' if current=='te:'~d }}>{{ d }}</option>{% endfor %}</optgroup>
+</select>
+{% endmacro %}
+{% macro opts(name, items, selected, multi=true) %}
+<div class="opts">{% for k, v in items %}<label class="opt"><input type="{{ 'checkbox' if multi else 'radio' }}" name="{{ name }}" value="{{ k }}"{{ ' checked' if (k in selected if multi else k == selected) }}><span>{{ v }}</span></label>{% endfor %}</div>
+{% endmacro %}
+{% macro style_cards(name, selected, with_any) %}
+<div class="opts cards">{% for k, v in STYLES.items() %}<label class="opt card2"><input type="radio" name="{{ name }}" value="{{ k }}"{{ ' checked' if k == selected }}><span><b>{{ v[0] }}</b><small>{{ v[1] }}</small></span></label>{% endfor %}
+{% if with_any %}<label class="opt card2"><input type="radio" name="{{ name }}" value="oricare"{{ ' checked' if selected in (None, '', 'oricare') }}><span><b>Nu contează</b><small>Mă adaptez la orice stil.</small></span></label>{% endif %}</div>
+{% endmacro %}
