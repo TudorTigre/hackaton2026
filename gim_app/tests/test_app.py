@@ -147,8 +147,8 @@ def test_pages_and_booking():
     r2 = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Altcineva", "plata": "numerar"})
     assert "Ora tocmai a fost ocupată" in r2.get_data(as_text=True)
     assert store.next_free(s) != nf                         # cache-ul s-a invalidat după programare
-    assert c.post("/asistent", data={"q": "vreau sa fac badminton in Cluj"}).status_code == 302
-    assert "badminton" in c.get("/asistent").get_data(as_text=True)
+    r = c.post("/asistent", data={"text": "vreau sa fac fotbal in Cluj"})                 # asistentul: Survey din propoziție
+    assert r.location.endswith("/survey/rezultate") and "Fotbal" in c.get(r.location).get_data(as_text=True)
     j = c.post("/api/asistent", json={"mesaj": "ma doare umarul"}).get_json()
     assert j["mesaje"] and j["optiuni"]
     c.post("/logout")
@@ -303,10 +303,10 @@ def test_csrf():
         assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password()}).status_code == 400
         assert c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password(),
                                       "csrf": token}).status_code == 302
-        assert c.post("/asistent", data={"q": "salut"}).status_code == 400          # fără token: respins
+        assert c.post("/asistent", data={"text": "vreau la fotbal"}).status_code == 400          # fără token: respins
         page = c.get("/asistent").get_data(as_text=True)
         token = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
-        assert c.post("/asistent", data={"q": "salut", "csrf": token}).status_code == 302
+        assert c.post("/asistent", data={"text": "vreau la fotbal", "csrf": token}).status_code == 302
     finally:
         app.config["CSRF_DISABLED"] = True
 
@@ -688,8 +688,10 @@ def test_survey_from_sentence_local():
     assert kid["sec"] == "tr" and kid["dom"] == "Înot" and kid["who"] == "copil" and kid["city"] == "Iași"
     c = app.test_client()
     login(c, "atlet@gim.ro")
-    assert "Spune-ne într-o propoziție" in c.get("/start").get_data(as_text=True)
-    r = c.post("/survey/propozitie", data={"text": "vreau sa slabesc, sunt incepator, in Bucuresti dimineata"})
+    page = c.get("/asistent").get_data(as_text=True)
+    assert "Asistentul GIM" in page and "Spune-ne într-o propoziție" in page and "Începe Survey-ul" in page
+    assert "Spune-ne într-o propoziție" not in c.get("/start").get_data(as_text=True)    # Survey clasic: fără casetă
+    r = c.post("/asistent", data={"text": "vreau sa slabesc, sunt incepator, in Bucuresti dimineata"})
     assert r.location.endswith("/survey/rezultate")
     page = c.get("/survey/rezultate").get_data(as_text=True)
     assert "Am înțeles" in page and "Slăbit" in page and "București" in page and "Corectează" in page

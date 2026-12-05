@@ -24,7 +24,8 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `data.py` | Sporturi, tipuri de specialiști, profilul de potrivire și cei 540 de specialiști fictivi (432 traineri, 108 terapeuți) |
 | `matching.py` | Survey-ul de potrivire: filtre obligatorii + analiză multi-criteriu (sumă ponderată) + explicații |
 | `nlu.py` | Clasificatorul Naive Bayes (161 de fraze de antrenament) și recunoașterea sporturilor cu greșeli de scriere |
-| `assistant.py` | Conversația asistentului: întrebări, semne de alarmă, redirecționare doar în zona atletului |
+| `llm.py` | Asistentul GIM: Survey dintr-o propoziție (Google Gemini, cu analiză locală de rezervă) |
+| `assistant.py` | Vechiul chat al asistentului, folosit acum doar de API-ul `/api/asistent` |
 | `search_engine.py` | Index inversat + BM25 pentru căutarea după text |
 | `ranking.py` | Media bayesiană a notelor și scorul de recomandare explicabil |
 | `geo.py` | Coordonatele a 41 de orașe, distanța haversine, raza de 35 km |
@@ -56,7 +57,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Confirmarea emailului (demo)**: conturile noi primesc un link de confirmare; până îl deschid nu pot face programări, plăti, scrie mesaje sau trimite documente. Prototipul nu trimite emailuri reale: linkul apare pe ecran („emailul” afișat) și în Vercel → Logs (`[GIM email demo]`). Conturile mai vechi sunt considerate confirmate.
 - **Survey dintr-o propoziție (AI)**: pe pagina de start, atletul scrie ce caută („mă doare genunchiul, Cluj, seara, până în 150 lei”). Google Gemini completează Survey-ul (JSON cu schemă fixă, validat ca formularul), apoi potrivirea o face algoritmul nostru, cu motive. Fără cheie sau dacă Gemini nu răspunde în 12 s, folosim analiza locală (cuvinte-cheie, sport și oraș tolerante la greșeli). Atletul vede ce am înțeles și poate corecta în Survey. La Gemini trimitem doar propoziția (`llm.py`).
 - **Panoul specialistului**: încărcare documente (se salvează doar numele), program săptămânal salvat, numărul de sloturi calculat.
-- **Asistentul GIM**: înțelege text liber (Naive Bayes), tolerează greșeli de scriere, caută pe o rază de 35 km; dacă nu găsește nimic în zonă, spune doar că nu există.
+- **Asistentul GIM** (meniul „Asistent”): caseta „Spune-ne într-o propoziție”, cu Survey-ul clasic dedesubt. Vezi mai jos „Survey dintr-o propoziție (AI)”.
 - **Pagina `/tehnic`**: cifrele live ale algoritmilor (acuratețe, timp de căutare, cache), pentru prezentare.
 
 ## Conturi demo (doar pe calculator)
