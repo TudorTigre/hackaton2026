@@ -24,12 +24,15 @@
    </div>
    <details class="brk"><summary>Cum am calculat</summary>
     <table class="tt">{% for k, v in r.sims.items() %}<tr><td>{{ CRITERIA[k][0] }}</td><td style="width:45%"><div class="bar"><i style="width:{{ (v*100)|round|int }}%"></i></div></td><td class="num">{{ (v*100)|round|int }}%</td><td class="num" style="color:var(--mu)">× {{ (res.weights[k]*100)|round(1) }}%</td></tr>{% endfor %}
-     <tr><td><b>Potrivire</b></td><td></td><td class="num"><b>{{ r.pct }}%</b></td><td class="num" style="color:var(--mu)">sumă ponderată</td></tr></table>
+     <tr><td>Sumă ponderată</td><td></td><td class="num">{{ (r.raw*100)|round|int }}%</td><td></td></tr>
+     <tr><td>Certitudine <small style="color:var(--mu)">(câte întrebări ai completat)</small></td><td></td><td class="num">× {{ (r.certainty*100)|round|int }}%</td><td></td></tr>
+     <tr><td><b>Potrivire</b></td><td></td><td class="num"><b>{{ r.pct }}%</b></td><td></td></tr></table>
+    {% if res.skipped %}<p class="hint">Nu intră în calcul (nu ai răspuns): {{ res.skipped|join(', ') }}. Cu cât răspunzi la mai multe întrebări, cu atât potrivirea e mai sigură.</p>{% endif %}
    </details>
    <div class="mact"><span class="nx">{{ 'Liber: ' ~ r.nf.label if r.nf else 'Complet 2 săptămâni' }}</span><a class="btn" href="{{ url_for('book', sid=s.id) }}">Programează-te</a></div>
   </article>
  {% endfor %}
  </div>
- <div class="qa"><a class="btn gh" href="{{ url_for('quiz', sec=a.sec) }}">Modifică răspunsurile</a>{% if res.results %}<a class="chip" href="{{ search_url }}">Vezi toți în căutare</a>{% endif %}<a class="chip" href="{{ url_for('chat') }}">Întreabă asistentul</a></div>
+ <div class="qa"><a class="btn gh" href="{{ url_for('quiz', sec=a.sec) }}">Modifică răspunsurile din Survey</a>{% if res.results %}<a class="chip" href="{{ search_url }}">Vezi toți în căutare</a>{% endif %}<a class="chip" href="{{ url_for('chat') }}">Întreabă asistentul</a></div>
 </div></main>
 {% endblock %}

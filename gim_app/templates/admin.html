@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Admin — GIM{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap">
+ <h1>Panoul de admin</h1>
+ <p class="lead">Verificarea documentelor, conturile și activitatea platformei.</p>
+ {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+ <div class="kp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px">
+  <div><b>{{ counts.user }}</b><span>atleți cu cont</span></div>
+  <div><b>{{ counts.specialist }}</b><span>specialiști cu cont</span></div>
+  <div><b>{{ st.pros }}</b><span>profiluri înregistrate</span></div>
+  <div><b>{{ demo_specs }}</b><span>profiluri demo</span></div>
+  <div><b>{{ st.bookings }}</b><span>programări</span></div>
+  <div><b>{{ st.pending_docs }}</b><span>documente de verificat</span></div>
+ </div>
+ <div class="box" id="documente" style="margin-bottom:16px">
+  <h2>Coada de verificare</h2><p>Aprobarea unui document dă profilului insigna „Verificat” și îl anunță pe specialist.</p>
+  <div class="scroll"><table class="tt">
+   <tr><th>Document</th><th>Specialist</th><th>Tip</th><th>Status</th><th></th></tr>
+   {% for d in docs %}<tr><td>{{ d.title }}<br><small style="color:var(--mu)">SHA-256 {{ (d.sha256 or '')[:12] }}…</small></td><td>{{ d.user.name if d.user else d.owner }}</td><td>{{ d.kind or '—' }}</td>
+    <td style="color:{{ 'var(--te)' if d.status=='Verificat' else '#d93025' if d.status.startswith(('Respins','Semnalat')) else 'var(--mu)' }};font-weight:700">{{ d.status }}</td>
+    <td style="white-space:nowrap">{% if d.status != 'Verificat' and not d.status.startswith('Respins') %}<form method="post" action="{{ url_for('admin_document', doc_id=d.id) }}" style="display:inline">{{ csrf_field() }}<button class="btn" name="decizie" value="aproba" style="min-height:36px">Aprobă</button> <button class="btn gh" name="decizie" value="respinge" style="min-height:36px">Respinge</button></form>{% endif %}</td></tr>
+   {% else %}<tr><td colspan="5" style="color:var(--mu)">Niciun document încărcat încă.</td></tr>{% endfor %}
+  </table></div>
+ </div>
+ <div class="box" id="utilizatori">
+  <h2>Conturi</h2><p>Un cont suspendat nu mai poate intra; sesiunile lui active se închid.</p>
+  <div class="scroll"><table class="tt">
+   <tr><th>Nume</th><th>Email</th><th>Rol</th><th>Creat</th><th></th></tr>
+   {% for u in users %}<tr><td>{{ u.name }}{% if u.spec_id %} · <a href="{{ url_for('profile', sid=u.spec_id) }}">profil</a>{% endif %}</td><td>{{ u.email }}</td><td>{{ ROLES[u.role] }}</td><td>{{ u.created[:10] }}</td>
+    <td>{% if u.role != 'admin' %}<form method="post" action="{{ url_for('admin_user', uid=u.id) }}">{{ csrf_field() }}<button class="btn {{ 'gh' if u.active }}" name="activ" value="{{ 0 if u.active else 1 }}" style="min-height:36px">{{ 'Suspendă' if u.active else 'Reactivează' }}</button></form>{% endif %}</td></tr>{% endfor %}
+  </table></div>
+ </div>
+</div></main>
+{% endblock %}

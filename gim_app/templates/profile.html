@@ -29,6 +29,15 @@
    {% if s.revs %}<h3>Recenzii <span style="color:var(--mu);font-weight:500;font-size:14px">★ {{ s.rate }} din {{ s.revs }}</span></h3>{% else %}<h3>Recenzii</h3><p class="hint">Încă nu are recenzii. Primele apar după primele ședințe încheiate.</p>{% endif %}
    {% for r in s.rv %}<div class="rv"><b>{{ r[0] }}</b> <span style="color:#f5a300">{{ '★' * r[1] }}</span> <span class="w">· ședință confirmată</span><p>{{ r[2] }}</p></div>{% endfor %}
   </div>
+  <div class="sc" id="mesaj">
+   <h3>Ai o întrebare înainte de programare?</h3>
+   {% if me_user and me_user.role == 'user' %}
+   <form class="msgbox" method="post" action="{{ url_for('message_specialist', sid=s.id) }}">{{ csrf_field() }}
+    <textarea name="body" maxlength="2000" placeholder="ex. Lucrați și cu începători care au avut o accidentare la genunchi?" required></textarea>
+    <button class="btn gh" type="submit">Trimite un mesaj</button></form>
+   {% elif not me_user %}<p class="hint" style="font-size:15px"><a href="{{ url_for('login', next=url_for('profile', sid=s.id) ~ '#mesaj') }}">Intră în cont</a> ca să-i scrii lui {{ s.name.split()[0] }} în Inbox.</p>
+   {% endif %}
+  </div>
   <div class="foot"><div><b>{{ s.price }} lei</b><div style="font-size:13px;color:var(--mu)">plătești direct specialistului</div></div><a class="btn" href="{{ url_for('book', sid=s.id) }}">Alege ziua și ora</a></div>
  </div>
 </main>

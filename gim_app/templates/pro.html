@@ -3,12 +3,12 @@
 {% block body %}
 <main class="page"><div class="wrap">
  <h1>Panoul specialistului</h1>
- <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision; clienții îți plătesc ședința direct ție. Completează profilul de mai jos ca să apari în căutări și în testul de potrivire.</p>
+ <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision; clienții îți plătesc ședința direct ție. Completează profilul de mai jos ca să apari în căutări și în Survey.</p>
  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
  <div class="pro">
   <form class="box wide regf" id="profil" method="post" action="{{ url_for('save_pro_profile') }}">{{ csrf_field() }}
-   <div><h2>{{ 'Profilul tău de specialist' if me and me.get('id') else 'Înregistrează-te ca specialist' }}</h2>
-    <p>Ce scrii aici e folosit de testul de potrivire: atleții primesc recomandarea ta când răspunsurile lor se potrivesc cu profilul tău.{% if my_id %} <a href="{{ url_for('profile', sid=my_id) }}">Vezi profilul tău public</a>.{% endif %}</p></div>
+   <div><h2>{{ 'Profilul tău de specialist' if me and me.get('id') else 'Completează-ți profilul de specialist' }}</h2>
+    <p>Ce scrii aici e folosit de Survey: atleții primesc recomandarea ta când răspunsurile lor se potrivesc cu profilul tău.{% if my_id %} <a href="{{ url_for('profile', sid=my_id) }}">Vezi profilul tău public</a>.{% endif %}</p></div>
    {% if errors %}<div class="flash err">{% for e in errors %}{{ e }}<br>{% endfor %}</div>{% endif %}
    {% set m = me or {} %}
    <div class="row2">
@@ -47,12 +47,13 @@
    <ul class="docs">{% for t, st in docs %}<li><span>{{ t }}</span><em style="color:{{ 'var(--te)' if st=='Verificat' else '#d93025' if st.startswith(('Respins','Semnalat')) else 'var(--mu)' }}">{{ ('✓ ' ~ st) if st=='Verificat' else st }}</em></li>{% endfor %}</ul>
   </div>
   <div class="box">
-   <h2>Clienți noi, fără promovare</h2><p>Ultimele 30 de zile (date demonstrative).</p>
-   <div class="kp"><div><b>1.284</b><span>vizualizări profil</span></div><div><b>46</b><span>programări</span></div><div><b>19</b><span>clienți noi</span></div></div>
-   <h2 style="font-size:17px;margin:20px 0 10px">Următoarele programări</h2>
-   {% for p in [('Azi','18:00','Ioana D.','Evaluare inițială · client nou'),('Mâine','08:00','Mihai S.','Ședință individuală'),('Mâine','19:00','Larisa P.','Pachet 4 ședințe · 2/4'),('Mie','17:00','Radu C.','Ședință individuală · client nou')] %}
-   <div class="bk" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ p[0] }}</span><b style="font-size:19px">{{ p[1] }}</b></div><div><h3>{{ p[2] }}</h3><p>{{ p[3] }}</p><span class="ok">✓ Programat automat</span></div></div>
+   <h2 id="programari">Programările tale</h2><p>Se fac automat în orele tale libere. Le vezi aici și primești notificare în programul tău.</p>
+   {% for b, w in upcoming %}
+   <div class="bk" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ w.short }} {{ w.num }}</span><b style="font-size:19px">{{ '%02d' % w.hour }}:00</b></div><div><h3>{{ b.name }}</h3><p>{{ b.service }} · {{ b.price }} lei</p><span class="ok">✓ Programat automat</span></div></div>
+   {% else %}
+   <div class="empty" style="padding:24px">{% if my_id %}Nicio programare încă. Profilul tău apare în căutare și în Survey.{% else %}Completează-ți profilul de mai sus ca atleții să te poată găsi și programa.{% endif %}</div>
    {% endfor %}
+   <p style="margin-top:12px"><a class="chip" href="{{ url_for('inbox_list') }}">Inbox{% if badges.messages %} · {{ badges.messages }} necitite{% endif %}</a></p>
   </div>
   <form class="box wide" id="program" method="post" action="{{ url_for('save_schedule') }}">{{ csrf_field() }}
    <h2>Programul tău de lucru</h2><p>Îl setezi o singură dată. Clienții văd doar orele libere și se programează singuri.</p>

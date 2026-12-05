@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Cont nou — GIM{% endblock %}
+{% block sec %}{{ 'te' if role == 'specialist' else 'tr' }}{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap auth">
+ <div class="authc">
+  <h1>Cont nou</h1>
+  <div class="opts" style="margin:10px 0 18px">
+   <a class="opt" href="{{ url_for('register', rol='user') }}"><span class="{{ 'sel' if role=='user' }}">Sunt atlet</span></a>
+   <a class="opt" href="{{ url_for('register', rol='specialist') }}"><span class="{{ 'sel' if role=='specialist' }}">Sunt antrenor sau terapeut</span></a>
+  </div>
+  <p class="lead">{{ 'Îți faci programări fără apeluri și vorbești cu specialiștii direct din Inbox.' if role=='user' else 'După creare îți completezi profilul și programul o singură dată. Abonamentul e singurul cost: fără comision.' }}</p>
+  {% if errors %}<div class="flash err">{% for e in errors %}{{ e }}<br>{% endfor %}</div>{% endif %}
+  <form method="post" action="{{ url_for('register', rol=role) }}" class="authf">{{ csrf_field() }}
+   <label class="lb2" for="name">Nume complet</label><input class="inp" id="name" name="name" autocomplete="name" value="{{ f.get('name', '') }}" required>
+   <label class="lb2" for="email">Email</label><input class="inp" id="email" name="email" type="email" autocomplete="email" value="{{ f.get('email', '') }}" required>
+   <label class="lb2" for="password">Parolă (minim 8 caractere)</label><input class="inp" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+   <button class="btn" type="submit">Creează contul</button>
+  </form>
+  <p class="hint" style="font-size:15px">Ai deja cont? <a href="{{ url_for('login') }}">Intră în cont</a></p>
+ </div>
+</div></main>
+{% endblock %}

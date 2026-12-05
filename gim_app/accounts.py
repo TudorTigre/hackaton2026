@@ -1,0 +1,163 @@
+"""Conturi și autentificare: trei roluri (user, specialist, admin), parole cu hash, acces pe roluri.
+
+- Parolele nu se salvează niciodată în clar: folosim scrypt (generate_password_hash din Werkzeug),
+  un algoritm lent intenționat, ca ghicirea parolelor prin forță brută să fie foarte scumpă.
+- După login, sesiunea e golită și recreată (previne „session fixation”).
+- Încercările de login sunt limitate cu același token bucket ca asistentul.
+"""
+import os
+import secrets
+import sqlite3
+from functools import wraps
+
+from flask import abort, g, redirect, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import store
+
+ROLES = {"user": "Atlet", "specialist": "Specialist", "admin": "Admin"}
+HOME = {"user": "home", "specialist": "pro", "admin": "admin"}
+
+
+def init_accounts() -> None:
+    with store.db() as con:
+        con.executescript("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, pw_hash TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN ('user','specialist','admin')), name TEXT NOT NULL,
+            spec_id INTEGER, active INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS users_spec ON users(spec_id);
+        """)
+
+
+def normalize_email(email: str) -> str:
+    return (email or "").strip().lower()[:120]
+
+
+def create_user(email, password, role, name) -> int | None:
+    if role not in ROLES:
+        raise ValueError("rol necunoscut")
+    try:
+        with store.db() as con:
+            return con.execute(
+                "INSERT INTO users(email,pw_hash,role,name,created) VALUES(?,?,?,?,?)",
+                (normalize_email(email), generate_password_hash(password), role, name.strip()[:60],
+                 store.now().isoformat())).lastrowid
+    except sqlite3.IntegrityError:
+        return None                                    # email deja folosit
+
+
+def authenticate(email, password):
+    with store.db() as con:
+        row = con.execute("SELECT * FROM users WHERE email=?", (normalize_email(email),)).fetchone()
+    if not row:
+        check_password_hash(generate_password_hash("x"), password)   # același timp de răspuns ca la un cont existent
+        return None
+    if not check_password_hash(row["pw_hash"], password):
+        return None
+    return dict(row)
+
+
+def get_user(uid):
+    with store.db() as con:
+        row = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    return dict(row) if row else None
+
+
+def user_for_spec(spec_id):
+    with store.db() as con:
+        row = con.execute("SELECT * FROM users WHERE spec_id=? AND role='specialist'", (spec_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def set_spec(uid, spec_id) -> None:
+    with store.db() as con:
+        con.execute("UPDATE users SET spec_id=? WHERE id=?", (spec_id, uid))
+
+
+def set_active(uid, active: bool) -> None:
+    with store.db() as con:
+        con.execute("UPDATE users SET active=? WHERE id=? AND role!='admin'", (int(active), uid))
+
+
+def all_users():
+    with store.db() as con:
+        return [dict(r) for r in con.execute("SELECT id,email,role,name,spec_id,active,created FROM users ORDER BY id")]
+
+
+# ---------- sesiunea ----------
+
+def current_user():
+    if "user" not in g:
+        uid = session.get("user_id")
+        user = get_user(uid) if uid else None
+        if user and not user["active"]:                # cont suspendat de admin: ieșire forțată
+            session.pop("user_id", None)
+            user = None
+        g.user = user
+    return g.user
+
+
+def owner() -> str:
+    """Cheia sub care salvăm datele: contul („u12”) sau, pentru vizitatori, un id anonim din cookie."""
+    user = current_user()
+    if user:
+        return f"u{user['id']}"
+    if "uid" not in session:
+        session["uid"] = secrets.token_hex(12)
+        session.permanent = True
+    return session["uid"]
+
+
+def login(user) -> None:
+    keep = {k: session[k] for k in ("seen_quiz", "quiz") if k in session}
+    session.clear()                                    # sesiune nouă după autentificare
+    session.update(keep)
+    session["user_id"] = user["id"]
+    session.permanent = True
+    g.user = user
+
+
+def logout() -> None:
+    keep = {k: session[k] for k in ("seen_quiz",) if k in session}
+    session.clear()
+    session.update(keep)
+    g.pop("user", None)
+
+
+def safe_next(url: str | None) -> str | None:
+    """Acceptăm doar redirecționări în interiorul site-ului (previne „open redirect”)."""
+    return url if url and url.startswith("/") and not url.startswith("//") else None
+
+
+def role_required(*roles):
+    def deco(view):
+        @wraps(view)
+        def wrapper(*a, **kw):
+            user = current_user()
+            if not user:
+                return redirect(url_for("login", next=request.full_path.rstrip("?")))
+            if user["role"] not in roles:
+                abort(403)
+            return view(*a, **kw)
+        return wrapper
+    return deco
+
+
+# ---------- conturi demo pentru prezentare ----------
+
+DEMO_PASSWORD = os.environ.get("GIM_DEMO_PASSWORD", "gim12345")
+DEMO_ACCOUNTS = [("atlet@gim.ro", "user", "Maria Ionescu"), ("antrenor@gim.ro", "specialist", "Andrei Popescu"),
+                 ("admin@gim.ro", "admin", "Echipa GIM")]
+
+
+def seed_demo(register_pro) -> None:
+    """Creează conturile demo o singură dată. `register_pro` creează profilul public al antrenorului demo.
+    Dezactivare în producție: GIM_DEMO=0."""
+    if os.environ.get("GIM_DEMO", "1") == "0":
+        return
+    for email, role, name in DEMO_ACCOUNTS:
+        uid = create_user(email, DEMO_PASSWORD, role, name)
+        if uid and role == "specialist":
+            register_pro(uid)

@@ -19,7 +19,9 @@ Acest document explică fiecare metodă folosită în aplicație: ce face, de ce
 | 7 | Doi atleți iau aceeași oră simultan | **Index UNIC** în SQLite + tranzacție | `store.py` | garantat de baza de date |
 | 8 | Abuz, atacuri web | **CSRF**, **token bucket**, **CSP** fără JavaScript | `security.py` | O(1) pe cerere |
 | 9 | Diplome false sau furate | **Magic bytes** + amprentă **SHA-256** | `store.py` | O(mărimea fișierului) |
-| 10 | Ce antrenor mi se potrivește? | **Analiză multi-criteriu (sumă ponderată)** + filtre obligatorii + top-K cu heap | `matching.py` | O(n log K) |
+| 10 | Ce antrenor mi se potrivește? (Survey) | **Analiză multi-criteriu** + scor F-beta + factor de certitudine + top-K cu heap | `matching.py` | O(n log K) |
+| 11 | Trei tipuri de cont | Parole **scrypt**, sesiune nouă la login, acces pe **roluri** | `accounts.py` | O(1) pe cerere |
+| 12 | Mesaje fără deranj după program | Inbox + notificări cu **livrare amânată** (ore de liniște) | `inbox.py` | O(zile) |
 
 Rezultatele se văd live pe pagina **`/tehnic`** din aplicație.
 
@@ -182,9 +184,9 @@ Verificarea „ora e liberă?” urmată de „salvez programarea” are o probl
 - **Amprenta SHA-256.** E un „număr de identitate” de 64 de caractere, calculat din conținutul fișierului. Același fișier dă mereu aceeași amprentă, iar o singură literă schimbată dă una complet diferită. Dacă aceeași diplomă e încărcată de **două conturi diferite**, a doua e marcată automat „Semnalat: același fișier există pe alt cont”. E un semn clar de fraudă, prins fără ca un om să compare documentele.
 - **Limită de 10 MB** pe fișier, impusă de server.
 
-## 10. Testul de potrivire: analiză multi-criteriu
+## 10. Survey-ul de potrivire: analiză multi-criteriu
 
-**Problema.** La prima vizită, atletul alege întâi serviciul: **antrenor personal** sau **terapie pentru sportivi**. Apoi primește testul pentru serviciul ales. Întrebările se adaptează: la terapie, prima întrebare e „Ce fel de terapie cauți?” (kinetoterapie, masaj, psihologie…), obiectivele devin „Am o durere” sau „Recuperare după accidentare”, nivelul devine „Cât de activ ești?”, locurile sunt cabinet, acasă sau online, iar întrebarea despre grup dispare. Atletul răspunde la 10–11 întrebări:
+**Problema.** La prima vizită, atletul alege întâi serviciul: **antrenor personal** sau **terapie pentru sportivi**. Apoi primește Survey-ul pentru serviciul ales. Întrebările se adaptează: la terapie, prima întrebare e „Ce fel de terapie cauți?” (kinetoterapie, masaj, psihologie…), obiectivele devin „Am o durere” sau „Recuperare după accidentare”, nivelul devine „Cât de activ ești?”, locurile sunt cabinet, acasă sau online, iar întrebarea despre grup dispare. Atletul răspunde la 10–11 întrebări:
 - ce caută (antrenor sau terapeut) și ce sport;
 - obiectivele și pentru cine sunt ședințele (adult, copil, adolescent, senior);
 - nivelul și stilul de antrenor preferat;
@@ -206,26 +208,40 @@ Fiecare specialist a declarat la înregistrare, în formularul din „Sunt speci
 
 | Criteriu | Formula | De ce așa |
 |---|---|---|
-| Obiective, locuri | acoperire: \|A ∩ S\| / \|A\| | contează ce vrea atletul, nu tot ce oferă specialistul |
-| Nivel | ordinal: exact = 1, un nivel distanță = 0,5, mai departe = 0 | nivelurile au o ordine: „avansat” e mai aproape de „competiție” decât de „începător” |
+| Obiective, locuri | **scor F-beta** (β = 2) între ce vrea atletul și ce oferă specialistul | contează în primul rând acoperirea dorințelor atletului, dar un specialist **concentrat** pe slăbit bate unul care face de toate |
+| Nivel | exact = 1 − 0,08 × (niveluri în plus); un nivel distanță = 0,4; mai departe = 0 | nivelurile au o ordine, iar specializarea contează |
 | Stil | matrice de compatibilitate (același = 1, înrudite = 0,6, opuse = 0,15) | „răbdător” și „distractiv” se potrivesc parțial; „răbdător” și „exigent” nu |
-| Program | suprapunerea **pe ore** între intervalele atletului și programul **real** al specialistului | nu ce declară, ci orele în care chiar lucrează |
-| Preț | 1 în buget, apoi scade liniar până la 0 la +30% | o diferență mică de preț nu elimină pe nimeni |
+| Program | 75% suprapunerea **pe ore** cu programul **real** + 25% câte zile pe săptămână lucrează | nu ce declară, ci orele în care chiar lucrează |
+| Preț | cu buget: 0,65 + 0,35 × (1 − preț/buget), apoi scade spre 0 la +30%; fără buget: poziția prețului față de ceilalți | un preț mai mic contează puțin, nu decisiv |
 | Distanță | 1 − km / 35 | mai aproape = mai bine |
-| Note și verificare | scorul de recomandare (medie bayesiană, profil verificat, loc liber curând) | refolosit din secțiunea 5 |
+| Note și verificare | 55% nota bayesiană + 25% verificat + 20% loc liber curând | „Nou pe GIM” primește 0,5 la notă: nici penalizat, nici favorizat |
 
-**3. Ponderi personalizate.** Fiecare criteriu are o pondere implicită: obiectivele 3, nivelul, stilul, programul și calitatea câte 2, celelalte 1–1,5. Criteriile alese de atlet la „ce contează cel mai mult” primesc **pondere dublă**. Apoi ponderile se **normalizează**, ca să însumeze 1:
+**3. Doar ce ai răspuns intră în calcul.** O întrebare sărită **nu** mai contează ca potrivire perfectă: criteriul respectiv iese din calcul. Fiecare criteriu activ are o pondere implicită: obiectivele 3, nivelul, stilul, programul și calitatea câte 2, celelalte 1–1,5. Criteriile alese la „ce contează cel mai mult” primesc **pondere dublă**. Apoi ponderile se **normalizează**, ca să însumeze 1.
+
+**4. Factorul de certitudine.** Un Survey cu 2 răspunsuri nu poate afirma o potrivire de 100%. Înmulțim suma ponderată cu o certitudine care crește cu numărul de întrebări completate, de la 70% (niciuna) la 100% (6 sau mai multe):
 
 ```
-potrivire = Σ  wᵢ · simᵢ        cu  Σ wᵢ = 1
+potrivire = certitudine × Σ wᵢ · simᵢ        cu  Σ wᵢ = 1 (doar criteriile la care ai răspuns)
+certitudine = 0,7 + 0,3 × min(1, întrebări completate / 6)
 ```
 
-**4. Top-K eficient.** Păstrăm doar primii 5 cu `heapq.nlargest`, o grămadă (heap) de mărime K. Costul e O(n log K), nu O(n log n) ca la o sortare completă.
+**De ce am schimbat formula.** În prima versiune, toți specialiștii primeau 97–100%:
+- întrebările sărite contau ca potrivire perfectă;
+- obiectivele foloseau doar acoperirea, așa că un specialist care face de toate lua tot 100%.
+
+Testul `test_survey_scores_are_realistic` verifică acum trei lucruri:
+- un Survey gol dă sub 80%;
+- un Survey complet dă o plajă de cel puțin 8 puncte între primii 8, fără 100%;
+- răspunsuri diferite dau un clasament diferit.
+
+Pe datele demo, scorurile primilor 8 sunt acum între aproximativ 55% și 87%. Înainte erau toate 97–100%.
+
+**5. Top-K eficient.** Păstrăm doar primii 5 cu `heapq.nlargest`, o grămadă (heap) de mărime K. Costul e O(n log K), nu O(n log n) ca la o sortare completă.
 
 **Explicabilitate.** Pentru fiecare rezultat afișăm:
 - cele două criterii cu cea mai mare **contribuție** (wᵢ · simᵢ) ca motive, de exemplu „lucrează exact pe obiectivele tale, stil exigent și disciplinat”;
 - criteriul cel mai slab, cinstit, ca „De știut”, de exemplu „programul se suprapune doar parțial cu orele tale”;
-- tabelul „Cum am calculat”, cu bara fiecărui criteriu și ponderea lui.
+- tabelul „Cum am calculat”, cu bara fiecărui criteriu, ponderea lui, suma ponderată, certitudinea și criteriile care n-au intrat în calcul.
 
 Atletul vede exact de unde vine procentul.
 
@@ -233,12 +249,41 @@ Atletul vede exact de unde vine procentul.
 
 **Înregistrarea specialiștilor.** Formularul validează toate câmpurile pe server și salvează profilul în SQLite. Specialistul nou apare imediat:
 - în căutare, pentru că indexul BM25 se reconstruiește în aproximativ 10 ms;
-- în testul de potrivire;
+- în Survey;
 - cu eticheta „Nou pe GIM”, fiindcă nu are încă recenzii.
 
 Media bayesiană îi dă nota medie a platformei până primește recenzii reale, deci nu e nici penalizat, nici favorizat. Programul de lucru, setat o singură dată, e folosit atât pentru orele libere, cât și pentru criteriul „Program”.
 
-## 11. Arhitectura
+## 11. Conturi: trei roluri
+
+Un singur ecran de login, trei tipuri de cont: **Atlet** (user), **Specialist** și **Admin**. Rolul e salvat la cont, iar după login fiecare ajunge în zona lui: atletul la căutare, specialistul în panou, adminul în panoul de admin.
+
+- **Parole:** nu se salvează niciodată în clar. Folosim **scrypt**, prin `generate_password_hash` din Werkzeug. E un algoritm lent intenționat și „greu de memorie”, deci ghicirea a milioane de parole pe placa video devine foarte scumpă.
+- **Acces pe roluri:** decoratorul `@role_required("specialist")` stă pe fiecare pagină. Fără cont, ești trimis la login. Cu alt rol, primești 403, „Nu ai acces aici”. Testele verifică fiecare combinație.
+- **Sesiune nouă la login** (anti „session fixation”): sesiunea veche e ștearsă, deci un id de sesiune furat înainte de login nu mai valorează nimic.
+- **Fără „open redirect”:** după login te întoarcem doar la o adresă din site (`/inbox` merge, `//site-străin.com` nu).
+- **Limită de încercări:** 8 încercări de login, apoi una la 10 secunde. Am refolosit token bucket-ul.
+- **Același timp de răspuns** pentru email inexistent și pentru parolă greșită, ca un atacator să nu afle ce emailuri au cont.
+- **Suspendare:** adminul poate suspenda un cont. Sesiunile lui active se închid la următoarea cerere.
+- **Conturi demo** pentru prezentare: `atlet@gim.ro`, `antrenor@gim.ro`, `admin@gim.ro`, cu parola `gim12345`. Se dezactivează în producție cu `GIM_DEMO=0`.
+
+**Panoul de admin** are coada de verificare a documentelor (cu tipul real al fișierului și amprenta SHA-256), aprobare sau respingere și lista conturilor cu suspendare. Aprobarea unui document dă profilului insigna „Verificat” și îl anunță pe specialist.
+
+## 12. Inbox și notificări: livrare amânată
+
+Atletul și specialistul își scriu în **Inbox**, iar evenimentele importante generează **notificări** (clopoțelul din meniu): mesaj nou, programare nouă sau anulată, document aprobat sau respins, bun venit.
+
+**Problema.** Spec-ul promitea „fără mesaje după orele de lucru”.
+
+**Soluția: livrare amânată.** Atletul poate scrie oricând, iar mesajul se salvează imediat. Notificarea către specialist primește însă o oră de livrare (`deliver_at`): acum, dacă specialistul e în program, sau începutul următorului interval de lucru, calculat din programul lui real. Funcția `next_work_time` caută prima zi lucrătoare din următoarele 7 și ora ei de început. Clopoțelul numără doar notificările deja livrate. Specialistul vede câte notificări „așteaptă programul”, iar atletul vede: „Andrei e acum în afara programului. Primește notificarea mâine la 8:00.”
+
+**Confidențialitate.** O conversație e vizibilă doar pentru atletul și specialistul ei; oricine altcineva primește 404. Testul `test_inbox_and_notifications` verifică asta.
+
+**Cinste față de profilurile demo.** Specialiștii demo nu au o persoană în spate. Dacă le scrii, primești o dată „Mesaj automat GIM: profil demonstrativ, nu poate răspunde”, nu un răspuns inventat.
+
+Fără JavaScript, pagina se actualizează la trimitere sau la reîncărcare. Pentru mesaje în timp real ar trebui JavaScript (WebSocket), deci am ales consecvența cu politica de securitate.
+
+## 13. Arhitectura
 
 ```mermaid
 flowchart LR
@@ -253,6 +298,8 @@ flowchart LR
   F --> ST[store.py<br/>SQLite + cache LRU]
   F --> SEC[security.py<br/>CSRF, token bucket, CSP]
   F --> MA[matching.py<br/>MCDA + top-K]
+  F --> AC[accounts.py<br/>roluri, scrypt]
+  F --> IN[inbox.py<br/>mesaje, notificări]
   MA --> G
   MA --> R
 ```
@@ -262,30 +309,34 @@ Fiecare fișier are o singură responsabilitate și poate fi testat separat. Ave
 - `GET /api/specialisti/<id>/sloturi?zi=...`;
 - `POST /api/asistent`.
 
-## 12. Teste
+## 14. Teste
 
-Rulați testele cu `python tests/test_app.py`. Sunt 19 teste, care verifică:
+Rulați testele cu `python tests/test_app.py`. Sunt 23 de teste, care verifică:
 - distanța de editare, BM25 cu greșeli de scriere, Naive Bayes și acuratețea lui, haversine, media bayesiană;
 - conversații complete cu asistentul: sport inexistent în zonă, oraș necunoscut, Voluntari → București, semne grave;
 - token bucket, magic bytes și SHA-256 (duplicat pe alt cont);
-- fluxul de început (alegerea serviciului, apoi testul adaptat) și testul pentru terapie;
-- testul de potrivire: filtrele obligatorii (copii, oraș necunoscut, rază), ponderile, ordinea rezultatelor;
+- fluxul de început (alegerea serviciului, apoi Survey-ul adaptat) și Survey-ul pentru terapie;
+- Survey-ul: filtrele obligatorii (copii, oraș necunoscut, rază), ponderile, ordinea rezultatelor și **scoruri realiste** (plajă de valori, fără 100% la un Survey gol);
+- conturile: login, parole cu hash, email duplicat, acces pe roluri, suspendare, redirecționări sigure;
+- Inbox și notificări: conversația merge în ambele sensuri, altcineva nu o poate vedea, mesajul automat la profilurile demo, orele de liniște;
 - înregistrarea unui specialist nou și faptul că iese primul când atletul are exact preferințele lui;
 - toate paginile, o programare, blocarea dublei rezervări, invalidarea cache-ului, API-ul și CSRF.
 
 ---
 
-## Demonstrația de 4 minute pentru juriu
+## Demonstrația de 5 minute pentru juriu
 
-1. **Testul de potrivire:** deschideți site-ul pentru prima dată. Apare ecranul „Cu ce te putem ajuta?”: alegeți „Antrenor personal”, apoi Tenis, Performanță, Avansat, stil „Exigent”, seara, București, iar la „ce contează” bifați stilul. Rezultatele au cercul de potrivire, motivele, „De știut” și tabelul „Cum am calculat”. *„Analiză multi-criteriu cu ponderi personalizate și filtre de siguranță: un copil nu primește niciodată un antrenor doar pentru adulți.”*
-   Arătați și „Terapie pentru sportivi”: testul se schimbă singur, cu alte întrebări și altă culoare.
-2. **Specialist nou:** în „Sunt specialist”, creați un profil, apoi refaceți testul cu preferințele lui. Profilul nou iese primul, cu „Nou pe GIM”.
-3. **Căutare cu greșeală:** scrieți „portar fotbl” în căutare. Apar antrenorii de portari, cu procentul de potrivire și motivul. *„Aici rulează BM25, formula din Elasticsearch, scrisă de noi, plus Damerau–Levenshtein pentru greșeli.”*
-4. **Asistent cu text liber:** scrieți „vreau să mă apuc de fitness, sunt din Voluntari”. Asistentul afișează „Am înțeles: … · Naive Bayes”. După două întrebări arată antrenori din București, la 9 km. *„Clasificator antrenat de noi, plus haversine pentru zonă.”*
-5. **Siguranță:** scrieți „mă doare genunchiul”, apoi alegeți „Da, am cel puțin unul”. Asistentul trimite la medic și 112, nu la un specialist.
-6. **Zonă fără ofertă:** scrieți „badminton în Cluj”. Răspunsul e „Momentan nu există antrenori de badminton în Cluj-Napoca…”. Nu inventează rezultate.
-7. **Programare dublă:** rezervați o oră, apoi încercați aceeași oră din alt browser. Apare „Ora tocmai a fost ocupată”. *„Index unic în baza de date: corect chiar și la cereri simultane.”*
-8. **Pagina `/tehnic`:** acuratețea modelului, timpul unei căutări (sub 1 ms), cache-ul, distanțele.
+1. **Survey-ul:** deschideți site-ul pentru prima dată. Apare ecranul „Cu ce te putem ajuta?”: alegeți „Antrenor personal”, apoi Tenis, Performanță, Avansat, stil „Exigent”, seara, București, iar la „ce contează” bifați stilul. Rezultatele au cercul de potrivire, motivele, „De știut” și tabelul „Cum am calculat”. *„Analiză multi-criteriu cu ponderi personalizate și filtre de siguranță: un copil nu primește niciodată un antrenor doar pentru adulți.”*
+   Arătați și „Terapie pentru sportivi”: Survey-ul se schimbă singur, cu alte întrebări și altă culoare.
+2. **Trei conturi, două ferestre:** în fereastra 1 intrați ca **Atlet** (contul demo), deschideți profilul lui Andrei Popescu și trimiteți-i un mesaj. În fereastra 2 (incognito) intrați ca **Specialist**. Mesajul e în Inbox, răspundeți, iar atletul vede clopoțelul cu notificarea. Apoi intrați ca **Admin** și aprobați un document încărcat de specialist: profilul lui primește insigna „Verificat”.
+   *„Parole cu scrypt, acces pe roluri, iar notificările respectă programul specialistului: după ore, se amână automat.”*
+3. **Specialist nou:** creați un cont de specialist, completați profilul, apoi refaceți Survey-ul cu preferințele lui. Profilul nou iese primul, cu „Nou pe GIM”.
+4. **Căutare cu greșeală:** scrieți „portar fotbl” în căutare. Apar antrenorii de portari, cu motivul recomandării. *„Aici rulează BM25, formula din Elasticsearch, scrisă de noi, plus Damerau–Levenshtein pentru greșeli.”*
+5. **Asistent cu text liber:** scrieți „vreau să mă apuc de fitness, sunt din Voluntari”. Asistentul afișează „Am înțeles: … · Naive Bayes”. După două întrebări arată antrenori din București, la 9 km. *„Clasificator antrenat de noi, plus haversine pentru zonă.”*
+6. **Siguranță:** scrieți „mă doare genunchiul”, apoi alegeți „Da, am cel puțin unul”. Asistentul trimite la medic și 112, nu la un specialist.
+7. **Zonă fără ofertă:** scrieți „badminton în Cluj”. Răspunsul e „Momentan nu există antrenori de badminton în Cluj-Napoca…”. Nu inventează rezultate.
+8. **Programare dublă:** rezervați o oră, apoi încercați aceeași oră din alt browser. Apare „Ora tocmai a fost ocupată”. *„Index unic în baza de date: corect chiar și la cereri simultane.”*
+9. **Pagina `/tehnic`:** acuratețea modelului, timpul unei căutări (sub 1 ms), cache-ul, distanțele.
 
 ## Întrebări probabile de la juriu
 
@@ -301,7 +352,7 @@ O căutare BM25 citește doar listele cuvintelor din interogare, nu toți specia
 **Cum verificați diplomele de fapt?**
 În aplicație facem verificarea automată: tipul real al fișierului și amprenta SHA-256 pentru duplicate. Verificarea finală o face un om, la instituția emitentă și în registrele publice ale colegiilor profesionale. Procesul complet e descris în specificația funcțională.
 
-**Cum ați ales ponderile din testul de potrivire?**
+**Cum ați ales ponderile din Survey?**
 Am pornit de la ce contează pentru un atlet: obiectivele au cea mai mare pondere, apoi nivelul, stilul, programul și calitatea. Atletul își poate dubla singur criteriile importante pentru el. Toate ponderile sunt într-un singur loc (`CRITERIA` din `matching.py`) și se văd în tabelul „Cum am calculat”. Pe termen lung le învățăm din programările care au mers bine.
 
 **Cum câștigați bani?**

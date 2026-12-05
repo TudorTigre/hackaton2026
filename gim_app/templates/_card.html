@@ -6,6 +6,6 @@
   <div class="meta">{% if s.revs %}<span class="st">{{ s.rate }}</span><span>{{ s.revs }} recenzii</span>{% else %}<span class="new">Nou pe GIM</span>{% endif %}<span>{{ s.city }}</span><span>{{ s.years }} ani exp.</span></div>
   <div class="tags">{% for n in s.needs %}<span class="tag">{{ NEEDS[n] }}</span>{% endfor %}{% if not s.ver %}<span class="pend">Verificare în curs</span>{% endif %}</div>
   {% if why %}<p class="why">De ce: {{ why|join(', ') }}</p>{% endif %}</div>
- <div class="cp">{% if score is not none %}<span class="mt">Potrivire {{ (score*100)|round|int }}%</span>{% endif %}<b>{{ s.price }} lei <small>/ședință</small></b><span class="nx">{{ 'Liber: ' ~ nf.label if nf else 'Complet 2 săptămâni' }}</span><span class="btn">Programează-te</span></div>
+ <div class="cp"><b>{{ s.price }} lei <small>/ședință</small></b><span class="nx">{{ 'Liber: ' ~ nf.label if nf else 'Complet 2 săptămâni' }}</span><span class="btn">Programează-te</span></div>
 </a>
 {% endmacro %}

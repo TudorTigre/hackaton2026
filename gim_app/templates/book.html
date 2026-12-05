@@ -15,11 +15,14 @@
    <h3>3. Alege ora · {{ day_label }}</h3>
    <div class="slots">{% for x in slots %}{% if x.taken %}<span class="slot" aria-label="ocupat">{{ '%02d' % x.h }}:00</span>{% else %}<a class="slot{{ ' on' if x.h==hour }}" href="{{ url_for('book', sid=s.id, svc=svc, zi=day, ora=x.h) }}">{{ '%02d' % x.h }}:00</a>{% endif %}{% else %}<p>Specialistul nu lucrează în această zi.</p>{% endfor %}</div>
    <h3>4. Numele tău</h3>
-   <input class="inp" name="nume" autocomplete="name" placeholder="ex. Maria Ionescu" required>
+   {% if user and user.role == 'user' %}<input class="inp" name="nume" autocomplete="name" value="{{ user.name }}" required>
+   {% elif user %}<div class="flash err">Programările se fac din contul de atlet.</div>
+   {% else %}<p class="hint" style="font-size:15px">Ca să confirmi, ai nevoie de un cont de atlet: specialistul vede cine vine și îți poate scrie. <a href="{{ url_for('login', next=request.full_path) }}">Intră în cont</a> sau <a href="{{ url_for('register', rol='user') }}">fă-ți unul în 20 de secunde</a>.</p>{% endif %}
    <p style="font-size:13px;color:var(--mu)">Primești confirmarea și un memento cu o zi înainte. Poți anula gratuit cu 12 ore înainte. Plata se face direct specialistului.</p>
   </div>
   <div class="foot"><a class="btn gh" href="{{ url_for('profile', sid=s.id) }}">‹ Profil</a>
-   {% if hour is not none %}<button class="btn" type="submit">Confirmă · {{ '%02d' % hour }}:00</button>{% else %}<span class="btn" style="opacity:.45">Alege o oră</span>{% endif %}</div>
+   {% if hour is not none and not user %}<a class="btn" href="{{ url_for('login', next=request.full_path) }}">Intră în cont și confirmă</a>
+   {% elif hour is not none %}<button class="btn" type="submit">Confirmă · {{ '%02d' % hour }}:00</button>{% else %}<span class="btn" style="opacity:.45">Alege o oră</span>{% endif %}</div>
  </form>
 </main>
 {% endblock %}

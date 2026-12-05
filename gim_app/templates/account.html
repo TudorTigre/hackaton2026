@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="page"><div class="wrap" style="max-width:720px">
+ <h1>{{ me_user.name }}</h1>
+ <p class="lead">Cont de {{ ROLES[me_user.role]|lower }} · {{ me_user.email }}</p>
+ <div class="box" style="display:grid;gap:10px">
+  {% if me_user.role == 'user' %}
+  <a class="chip" href="{{ url_for('my_bookings') }}">Programările mele</a><a class="chip" href="{{ url_for('inbox_list') }}">Inbox</a><a class="chip" href="{{ url_for('start') }}">Refă Survey-ul</a>
+  {% elif me_user.role == 'specialist' %}
+  <a class="chip" href="{{ url_for('pro') }}">Panoul specialistului</a><a class="chip" href="{{ url_for('inbox_list') }}">Inbox</a>{% if me_user.spec_id %}<a class="chip" href="{{ url_for('profile', sid=me_user.spec_id) }}">Profilul meu public</a>{% endif %}
+  {% else %}
+  <a class="chip" href="{{ url_for('admin') }}">Panoul de admin</a>
+  {% endif %}
+  <a class="chip" href="{{ url_for('notifications') }}">Notificări</a>
+  <form method="post" action="{{ url_for('logout') }}">{{ csrf_field() }}<button class="btn gh" type="submit">Ieși din cont</button></form>
+ </div>
+</div></main>
+{% endblock %}

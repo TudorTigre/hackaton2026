@@ -298,7 +298,7 @@ def upsert_registered(row: dict) -> "Specialist":
     on = [int(d) for d, v in sch["days"].items() if v["on"] and v["e"] > v["s"]]
     s = Specialist(
         id=sid, sec=row["sec"], dom=row["dom"], role=row["role"], needs=row["needs"], name=row["name"],
-        city=row["city"], price=row["price"], rate=0.0, revs=0, years=row["years"], ver=False,
+        city=row["city"], price=row["price"], rate=0.0, revs=0, years=row["years"], ver=bool(row.get("ver")),
         start=min((sch["days"][str(d)]["s"] for d in on), default=9),
         end=max((sch["days"][str(d)]["e"] for d in on), default=17), days=on or [1, 2, 3, 4, 5],
         levels=row["levels"], ages=row["ages"], style=row["style"], places=row["places"],

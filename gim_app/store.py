@@ -242,3 +242,32 @@ def load_pros() -> list[dict]:
 
 def get_pro(owner):
     return next((p for p in load_pros() if p["owner"] == owner), None)
+
+
+# ---------- pentru panoul de admin și pentru specialiști ----------
+
+def all_documents():
+    with db() as con:
+        return [dict(r) for r in con.execute("SELECT id, owner, title, status, created, kind, sha256 FROM documents ORDER BY id DESC")]
+
+
+def set_document_status(doc_id, status):
+    with db() as con:
+        con.execute("UPDATE documents SET status=? WHERE id=?", (status, doc_id))
+        r = con.execute("SELECT owner, title FROM documents WHERE id=?", (doc_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def bookings_for_spec(sid, from_day=None):
+    from_day = from_day or today().isoformat()
+    with db() as con:
+        return [dict(r) for r in con.execute(
+            "SELECT * FROM bookings WHERE sid=? AND day>=? ORDER BY day, hour", (sid, from_day))]
+
+
+def stats():
+    with db() as con:
+        q = lambda sql: con.execute(sql).fetchone()[0]
+        return {"bookings": q("SELECT COUNT(*) FROM bookings"),
+                "pending_docs": q("SELECT COUNT(*) FROM documents WHERE status LIKE 'În verificare%' OR status LIKE 'Semnalat%'"),
+                "pros": q("SELECT COUNT(*) FROM pros")}

@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import store
 store.DB_PATH = Path(tempfile.mkdtemp()) / "test.db"
-import assistant, data, geo, matching, nlu, ranking, security
+import accounts, assistant, data, geo, inbox, matching, nlu, ranking, security
 from werkzeug.datastructures import MultiDict
 from app import app
 from data import SPECIALISTS
@@ -22,8 +22,8 @@ def talk(*msgs):
 
 
 def test_data():
-    assert len([s for s in SPECIALISTS if s.sec == "tr"]) == 432
-    assert len([s for s in SPECIALISTS if s.sec == "te"]) == 108
+    assert len([s for s in SPECIALISTS if s.sec == "tr" and s.demo]) == 432
+    assert len([s for s in SPECIALISTS if s.sec == "te" and s.demo]) == 108
 
 
 def test_damerau():
@@ -92,23 +92,38 @@ def test_file_kind_and_hash():
     assert store.add_document("b", "v.pdf", b"MZ virus").startswith("Respins")
 
 
+def login(c, email, pw=accounts.DEMO_PASSWORD):
+    r = c.post("/login", data={"email": email, "password": pw})
+    assert r.status_code == 302, r.get_data(as_text=True)[:200]
+    return r
+
+
 def test_pages_and_booking():
     c = app.test_client()
     r = c.get("/")                                          # prima vizită → alegerea serviciului
     assert r.status_code == 302 and r.location.endswith("/start")
     assert c.get("/start").status_code == 200
-    assert c.get("/potrivire").status_code == 302           # testul vine după alegerea serviciului
-    tr_page = c.get("/potrivire?sec=tr").get_data(as_text=True)
-    te_page = c.get("/potrivire?sec=te").get_data(as_text=True)
+    assert c.get("/survey").status_code == 302              # Survey-ul vine după alegerea serviciului
+    assert c.get("/potrivire?sec=tr").status_code == 302    # linkurile vechi („Test”) merg mai departe
+    tr_page = c.get("/survey?sec=tr").get_data(as_text=True)
+    te_page = c.get("/survey?sec=te").get_data(as_text=True)
+    assert "Survey" in c.get("/start").get_data(as_text=True) and ">Test<" not in tr_page
     assert "Ce antrenor ți se potrivește?" in tr_page and "Individual sau în grup?" in tr_page
     assert "Ce terapeut ți se potrivește?" in te_page and "Kinetoterapie" in te_page and "Fotbal" not in te_page
     assert ">10</i>" in te_page and ">11</i>" in tr_page    # numerotarea se adaptează
-    for url in ["/", "/?sec=te&dom=Kinetoterapie&city=Iași", "/?q=portar+fotbl", "/tehnic", "/specialisti",
+    for url in ["/", "/?sec=te&dom=Kinetoterapie&city=Iași", "/?q=portar+fotbl", "/tehnic", "/login", "/cont-nou",
                 "/api/specialisti?q=kineto", "/api/specialisti/1/sloturi"]:
         assert c.get(url).status_code == 200, url
     assert "script-src 'none'" in c.get("/").headers["Content-Security-Policy"]
-    s = next(x for x in SPECIALISTS if store.next_free(x))
+    assert "Potrivire" not in c.get("/").get_data(as_text=True)     # eticheta verde a dispărut din Caută
+    for url in ["/specialisti", "/programari", "/inbox", "/admin", "/notificari"]:
+        assert c.get(url).status_code == 302, url                     # fără cont → login
+    s = next(x for x in SPECIALISTS if x.demo and store.next_free(x))
     nf = store.next_free(s)
+    r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Test"})
+    assert "/login" in r.location                                     # programarea cere cont de atlet
+    login(c, "atlet@gim.ro")
+    assert c.get("/specialisti").status_code == 403 and c.get("/admin").status_code == 403
     r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Test"})
     assert r.status_code == 302 and "/confirmare/" in r.location
     r2 = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Altcineva"})
@@ -118,10 +133,63 @@ def test_pages_and_booking():
     assert "badminton" in c.get("/asistent").get_data(as_text=True)
     j = c.post("/api/asistent", json={"mesaj": "ma doare umarul"}).get_json()
     assert j["mesaje"] and j["optiuni"]
+    c.post("/logout")
+    login(c, "antrenor@gim.ro")
+    assert c.get("/specialisti").status_code == 200 and c.get("/programari").status_code == 403
     assert c.post("/specialisti/program", data={"on1": "1", "s1": "8", "e1": "12", "dur": "60", "pause": "0"}).status_code == 302
-    up = c.post("/specialisti/documente", data={"doc": (io.BytesIO(b"%PDF-1.4 test"), "diploma.pdf")},
+    up = c.post("/specialisti/documente", data={"doc": (io.BytesIO(b"%PDF-1.4 test unic"), "diploma.pdf")},
                 content_type="multipart/form-data")
     assert up.status_code == 302
+
+
+def test_auth():
+    c = app.test_client()
+    assert c.post("/login", data={"email": "atlet@gim.ro", "password": "gresit"}).status_code == 401
+    r = c.post("/cont-nou?rol=user", data={"name": "Ion Pop", "email": "ion@test.ro", "password": "parolabuna1"})
+    assert r.status_code == 302
+    assert c.post("/cont-nou?rol=user", data={"name": "Ion Pop", "email": "ION@test.ro", "password": "parolabuna1"}
+                  ).status_code == 200                                  # email duplicat (indiferent de majuscule)
+    u = accounts.authenticate("ion@test.ro", "parolabuna1")
+    assert u and u["role"] == "user" and u["pw_hash"].startswith("scrypt")   # parola nu e salvată în clar
+    assert accounts.safe_next("//evil.com") is None and accounts.safe_next("/inbox") == "/inbox"
+    a = app.test_client()
+    login(a, "admin@gim.ro")
+    assert a.get("/admin").status_code == 200
+    a.post(f"/admin/utilizatori/{u['id']}", data={"activ": "0"})          # admin suspendă contul
+    assert c.get("/programari").status_code == 302                        # sesiunea suspendată e închisă
+    assert c.post("/login", data={"email": "ion@test.ro", "password": "parolabuna1"}).status_code == 401
+
+
+def test_inbox_and_notifications():
+    athlete, coach = app.test_client(), app.test_client()
+    login(athlete, "atlet@gim.ro")
+    login(coach, "antrenor@gim.ro")
+    spec_id = accounts.authenticate("antrenor@gim.ro", accounts.DEMO_PASSWORD)["spec_id"]
+    r = athlete.post(f"/specialist/{spec_id}/mesaj", data={"body": "Bună! Lucrați și cu începători?"})
+    assert r.status_code == 302 and "/inbox/" in r.location
+    cid = int(r.location.split("/inbox/")[1].split("#")[0])
+    coach_inbox = coach.get("/inbox").get_data(as_text=True)
+    assert "Maria Ionescu" in coach_inbox and "începători" in coach_inbox
+    assert coach.post(f"/inbox/{cid}", data={"body": "Da, sigur!"}).status_code == 302
+    assert "Da, sigur!" in athlete.get(f"/inbox/{cid}").get_data(as_text=True)
+    assert "ți-a răspuns" in athlete.get("/notificari").get_data(as_text=True)
+    other = app.test_client()
+    other.post("/cont-nou?rol=user", data={"name": "Alt Atlet", "email": "alt@test.ro", "password": "parolabuna1"})
+    assert other.get(f"/inbox/{cid}").status_code == 404                  # conversația altcuiva nu se vede
+    demo = next(s for s in SPECIALISTS if s.demo)
+    r = athlete.post(f"/specialist/{demo.id}/mesaj", data={"body": "Salut"})
+    assert "Mesaj automat GIM" in athlete.get(r.location.split("#")[0]).get_data(as_text=True)
+
+
+def test_quiet_hours():
+    s = next(x for x in SPECIALISTS if x.demo and 1 in x.days)
+    from datetime import datetime
+    night = datetime(2026, 12, 7, 23, 30, tzinfo=store.TZ)               # luni noaptea
+    nxt = inbox.next_work_time(s, night)
+    assert nxt > night and nxt.hour == s.start and store.js_day(nxt.date()) in s.days
+    work = night.replace(hour=s.start + 1, minute=0)
+    if store.js_day(work.date()) in s.days:
+        assert inbox.next_work_time(s, work) == work
 
 
 def answers(**kw):
@@ -141,13 +209,32 @@ def test_matching_scores_and_weights():
     w = matching.weights(["price"])
     assert abs(sum(w.values()) - 1) < 1e-9 and w["price"] > matching.weights([])["price"]
     assert matching.style_sim("bland", "bland") == 1 and matching.style_sim("bland", "exigent") < .5
-    assert matching.level_sim("avansat", ["incepator"]) == 0 and matching.level_sim("intermediar", ["incepator"]) == .5
+    assert matching.level_sim("avansat", ["incepator"]) == 0 and matching.level_sim("intermediar", ["incepator"]) == .4
+    assert matching.level_sim("avansat", ["avansat"]) > matching.level_sim("avansat", list(data.LEVELS))   # specializare
+    assert matching.f_beta(["s"], ["s"]) == 1 and matching.f_beta(["s"], ["s", "i", "p"]) < 1
     r = matching.match(answers(area="tr:Tenis", style="exigent", goals=["p"], level="competitie"))["results"]
     assert r == sorted(r, key=lambda x: -x["total"]) and r[0]["reasons"]
 
 
+def test_survey_scores_are_realistic():
+    """Scorurile nu mai sunt toate 97–100%: diferă între specialiști și între atleți."""
+    empty = [r["pct"] for r in matching.match(answers(), k=8)["results"]]
+    assert max(empty) < 80                                     # Survey gol → certitudine mică, fără „100%”
+    full = answers(area="tr:Fitness", goals=["s", "i"], level="incepator", style="bland", times=["seara"],
+                   places=["sala"], format="individual", budget="200")
+    res = [r["pct"] for r in matching.match(full, k=8)["results"]]
+    assert max(res) - min(res) >= 8 and max(res) < 100         # o plajă reală de valori
+    other = answers(area="tr:Fitness", goals=["p"], level="competitie", style="exigent", times=["dimineata"],
+                    places=["domiciliu"], format="grup", budget="150")
+    a_top = [r["s"].id for r in matching.match(full)["results"]]
+    b_top = [r["s"].id for r in matching.match(other)["results"]]
+    assert a_top != b_top                                      # răspunsuri diferite → clasament diferit
+
+
 def test_registration_and_match():
     c = app.test_client()
+    assert c.post("/cont-nou?rol=specialist", data={"name": "Ana Testescu", "email": "ana@test.ro",
+                                                    "password": "parolabuna1"}).status_code == 302
     form = {"name": "Ana Testescu", "area": "tr:Badminton"}
     assert c.post("/specialisti/profil", data=form).status_code == 400      # sport inexistent + câmpuri lipsă
     form = {"name": "Ana Testescu", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "120",
@@ -160,18 +247,19 @@ def test_registration_and_match():
     assert s.city == "Iași" and not s.demo and s.revs == 0
     page = c.get(f"/specialist/{sid}").get_data(as_text=True)
     assert "Nou" in page and "Energic și distractiv" in page
+    assert accounts.authenticate("ana@test.ro", "parolabuna1")["spec_id"] == sid
     best = matching.match(answers(area="tr:Padel", city="Iași", style="distractiv", level="incepator",
                                   goals=["i", "s"], places=["aer_liber"], format="grup"))["results"]
     assert best and best[0]["s"].id == sid                               # se potrivește perfect → primul
-    assert c.post("/potrivire", data={"area": "tr:Padel", "city": "Iași", "style": "distractiv"}).status_code == 302
-    assert "Ana Testescu" in c.get("/potrivire/rezultate").get_data(as_text=True)
+    assert c.post("/survey", data={"area": "tr:Padel", "city": "Iași", "style": "distractiv"}).status_code == 302
+    assert "Ana Testescu" in c.get("/survey/rezultate").get_data(as_text=True)
 
 
 def test_therapy_quiz():
     c = app.test_client()
-    r = c.post("/potrivire", data={"sec": "te", "area": "te:", "goals": ["d"], "who": "senior", "city": "Brasov"})
+    r = c.post("/survey", data={"sec": "te", "area": "te:", "goals": ["d"], "who": "senior", "city": "Brasov"})
     assert r.status_code == 302
-    page = c.get("/potrivire/rezultate").get_data(as_text=True)
+    page = c.get("/survey/rezultate").get_data(as_text=True)
     assert "terapeuți" in page or "terapeut" in page
     res = matching.match(matching.parse(MultiDict([("sec", "te"), ("area", "te:"), ("who", "senior")])))
     assert res["results"] and all(r["s"].sec == "te" and "seniori" in r["s"].ages for r in res["results"])
