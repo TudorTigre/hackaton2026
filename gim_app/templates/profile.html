@@ -27,7 +27,8 @@
    {% if s.awd %}<h3>Premii și rezultate</h3>{{ creds(s.awd, true) }}{% endif %}
    <div class="how"><b style="color:var(--ink)">Cum verificăm:</b> cerem documentul original, confirmăm cu instituția emitentă și căutăm premiile în rezultatele oficiale. Recenziile pot fi lăsate doar după o ședință programată și încheiată.</div>
    {% if s.revs %}<h3>Recenzii <span style="color:var(--mu);font-weight:500;font-size:14px">★ {{ s.rate }} din {{ s.revs }}</span></h3>{% else %}<h3>Recenzii</h3><p class="hint">Încă nu are recenzii. Primele apar după primele ședințe încheiate.</p>{% endif %}
-   {% for r in s.rv %}<div class="rv"><b>{{ r[0] }}</b> <span style="color:#f5a300">{{ '★' * r[1] }}</span> <span class="w">· ședință confirmată</span><p>{{ r[2] }}</p></div>{% endfor %}
+   {% for r in reviews %}<div class="rv"><b>{{ r.author }}</b> <span style="color:#f5a300">{{ '★' * r.stars }}</span> <span class="w">· ședință ținută pe GIM</span>{% if r.text %}<p>{{ r.text }}</p>{% endif %}</div>{% endfor %}
+   {% if s.demo %}{% for r in s.rv %}<div class="rv"><b>{{ r[0] }}</b> <span style="color:#f5a300">{{ '★' * r[1] }}</span> <span class="w">· ședință confirmată</span><p>{{ r[2] }}</p></div>{% endfor %}{% endif %}
   </div>
   <div class="sc" id="mesaj">
    <h3>Ai o întrebare înainte de programare?</h3>

@@ -328,6 +328,70 @@ def test_sync_between_instances():
     assert BY_ID[100000 + pid].name == "Ioana Sincron"
 
 
+def _past_booking(athlete_email, sid, days_ago=1, hour=10):
+    """O programare în trecut (formularul permite doar ore viitoare, așa că o scriem direct)."""
+    uid = accounts.authenticate(athlete_email, accounts.demo_password())["id"]
+    day = (store.today() - store.timedelta(days=days_ago)).isoformat()
+    with store.db() as con:
+        return con.execute("INSERT INTO bookings(owner,sid,day,hour,service,price,name,created) "
+                           "VALUES(?,?,?,?,?,?,?,?) RETURNING id",
+                           (f"u{uid}", sid, day, hour, "Ședință 60 min", 160, "Maria Ionescu", store.now().isoformat())).fetchone()[0]
+
+
+def test_session_status_and_reviews():
+    athlete, coach = app.test_client(), app.test_client()
+    login(athlete, "atlet@gim.ro")
+    login(coach, "antrenor@gim.ro")
+    sid = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())["spec_id"]
+    bid = _past_booking("atlet@gim.ro", sid)
+
+    # înainte de confirmare: fără recenzie, fără anulare (ședința a început deja)
+    r = athlete.post(f"/programari/{bid}/recenzie", data={"stele": "5", "text": "Super"})
+    assert "err=" in r.location and not store.reviews_for(sid)
+    assert "err=" in athlete.post(f"/programari/{bid}/anuleaza").location
+    assert store.get_booking_for_spec(sid, bid)["status"] == "programata"
+    assert "A avut loc ședința?" in coach.get("/specialisti").get_data(as_text=True)
+
+    # atletul nu poate marca singur ședința; specialistul o marchează o singură dată
+    assert athlete.post(f"/specialisti/programari/{bid}", data={"status": "tinuta"}).status_code == 403
+    assert coach.post(f"/specialisti/programari/{bid}", data={"status": "anulata"}).status_code == 302
+    assert store.get_booking_for_spec(sid, bid)["status"] == "programata"          # status necunoscut: ignorat
+    coach.post(f"/specialisti/programari/{bid}", data={"status": "tinuta"})
+    assert store.get_booking_for_spec(sid, bid)["status"] == "tinuta"
+    coach.post(f"/specialisti/programari/{bid}", data={"status": "neprezentare"})
+    assert store.get_booking_for_spec(sid, bid)["status"] == "tinuta"              # nu se mai schimbă
+    assert "Lasă o recenzie" in athlete.get("/notificari").get_data(as_text=True)
+
+    # recenzia: o singură dată, apoi apare pe profil și schimbă nota din căutare
+    assert "Trimite recenzia" in athlete.get("/programari").get_data(as_text=True)
+    r = athlete.post(f"/programari/{bid}/recenzie", data={"stele": "4", "text": "Antrenament foarte clar."})
+    assert "msg=" in r.location
+    assert "err=" in athlete.post(f"/programari/{bid}/recenzie", data={"stele": "1", "text": "x"}).location
+    assert BY_ID[sid].revs == 1 and BY_ID[sid].rate == 4.0
+    page = athlete.get(f"/specialist/{sid}").get_data(as_text=True)
+    assert "Antrenament foarte clar." in page and "ședință ținută pe GIM" in page
+
+    # o ședință viitoare nu poate fi marcată; o neprezentare nu poate primi recenzie
+    nf = store.next_free(BY_ID[sid])
+    athlete.post(f"/specialist/{sid}/programare?zi={nf['i']}&ora={nf['h']}", data={"svc": "0", "nume": "Maria Ionescu"})
+    future = [b for b in store.bookings_for_spec(sid) if b["status"] == "programata" and not store.started(b)][0]
+    coach.post(f"/specialisti/programari/{future['id']}", data={"status": "tinuta"})
+    assert store.get_booking_for_spec(sid, future["id"])["status"] == "programata"
+    bid2 = _past_booking("atlet@gim.ro", sid, days_ago=2)
+    coach.post(f"/specialisti/programari/{bid2}", data={"status": "neprezentare"})
+    assert "err=" in athlete.post(f"/programari/{bid2}/recenzie", data={"stele": "5"}).location
+    st = store.stats()
+    assert st["held"] >= 1 and st["noshow"] >= 1 and st["reviews"] >= 1
+
+
+def test_upload_limit():
+    coach = app.test_client()
+    login(coach, "antrenor@gim.ro")
+    big = io.BytesIO(b"%PDF-1.7" + b"0" * (4 * 1024 * 1024 + 10))
+    r = coach.post("/specialisti/documente", data={"doc": (big, "mare.pdf")}, content_type="multipart/form-data")
+    assert r.status_code == 302 and "4+MB" in r.location.replace("%20", "+")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

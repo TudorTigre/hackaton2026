@@ -120,7 +120,7 @@ def init_db() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             owner TEXT NOT NULL, sid INTEGER NOT NULL, day TEXT NOT NULL, hour INTEGER NOT NULL,
             service TEXT NOT NULL, price INTEGER NOT NULL, name TEXT NOT NULL,
-            created TEXT NOT NULL
+            created TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'programata'
         );
         CREATE UNIQUE INDEX IF NOT EXISTS one_per_slot ON bookings(sid, day, hour);
         CREATE TABLE IF NOT EXISTS documents (
@@ -132,14 +132,25 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS chats (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS pros (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT UNIQUE NOT NULL,
                                          data TEXT NOT NULL, created TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER UNIQUE NOT NULL, owner TEXT NOT NULL,
+            sid INTEGER NOT NULL, stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5), text TEXT NOT NULL,
+            author TEXT NOT NULL, created TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS reviews_sid ON reviews(sid);
         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
         INSERT INTO meta(k, v) VALUES ('version', 0) ON CONFLICT(k) DO NOTHING;
         """)
-        if isinstance(con, sqlite3.Connection):            # migrare pentru baze locale create de versiunea veche
-            cols = {r["name"] for r in con.execute("PRAGMA table_info(documents)")}
-            for col in ("sha256", "kind"):
-                if col not in cols:
-                    con.execute(f"ALTER TABLE documents ADD COLUMN {col} TEXT")
+        # migrare pentru baze create de versiuni mai vechi (inclusiv baza Supabase deja online)
+        added = [("documents", "sha256", "TEXT"), ("documents", "kind", "TEXT"),
+                 ("bookings", "status", "TEXT NOT NULL DEFAULT 'programata'")]
+        if isinstance(con, sqlite3.Connection):
+            for table, col, typ in added:
+                if col not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
+                    con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+        else:
+            for table, col, typ in added:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {typ}")
         con.execute("CREATE INDEX IF NOT EXISTS doc_hash ON documents(sha256)")
 
 
@@ -251,8 +262,75 @@ def get_booking(owner, bid):
 
 def cancel_booking(owner, bid) -> None:
     with db() as con:
-        con.execute("DELETE FROM bookings WHERE owner=? AND id=?", (owner, bid))
+        con.execute("DELETE FROM bookings WHERE owner=? AND id=? AND status='programata'", (owner, bid))
         _changed(con)
+
+
+# ---------- statusul ședinței și recenziile ----------
+# programata → tinuta (specialistul confirmă că a avut loc) sau neprezentare (atletul n-a venit).
+# Doar o ședință ținută poate primi o recenzie, una singură, de la atletul care a rezervat-o.
+
+STATUS = {"programata": "Programată", "tinuta": "Ținută", "neprezentare": "Neprezentare"}
+
+
+def started(b) -> bool:
+    """Ședința a început deja (abia atunci specialistul poate spune dacă a avut loc)."""
+    start = datetime.combine(date.fromisoformat(b["day"]), datetime.min.time(), TZ).replace(hour=b["hour"])
+    return start <= now()
+
+
+def get_booking_for_spec(sid, bid):
+    with db() as con:
+        r = con.execute("SELECT * FROM bookings WHERE sid=? AND id=?", (sid, bid)).fetchone()
+    return dict(r) if r else None
+
+
+def set_booking_status(sid, bid, status) -> dict | None:
+    """Specialistul marchează ședința. Doar o dată, doar după ce a început, doar pentru programările lui."""
+    if status not in ("tinuta", "neprezentare"):
+        return None
+    b = get_booking_for_spec(sid, bid)
+    if not b or b["status"] != "programata" or not started(b):
+        return None
+    with db() as con:
+        con.execute("UPDATE bookings SET status=? WHERE id=? AND status='programata'", (status, bid))
+    return dict(b, status=status)
+
+
+def add_review(owner, bid, stars, text) -> str | None:
+    """Întoarce un mesaj de eroare sau None dacă recenzia a fost salvată."""
+    b = get_booking(owner, bid)
+    if not b or b["status"] != "tinuta":
+        return "Poți lăsa o recenzie doar după o ședință ținută."
+    if stars not in range(1, 6):
+        return "Alege o notă de la 1 la 5 stele."
+    author = (b["name"].split() or ["Atlet"])[0][:30]
+    try:
+        with db() as con:
+            con.execute("INSERT INTO reviews(booking_id,owner,sid,stars,text,author,created) VALUES(?,?,?,?,?,?,?)",
+                        (bid, owner, b["sid"], stars, text.strip()[:1000], author, now().isoformat()))
+            _changed(con)
+    except IntegrityError:
+        return "Ai lăsat deja o recenzie pentru această ședință."
+    return None
+
+
+def my_reviews(owner) -> dict:
+    """booking_id → nota dată, pentru pagina „Programările mele”."""
+    with db() as con:
+        return {r["booking_id"]: r["stars"] for r in con.execute("SELECT booking_id, stars FROM reviews WHERE owner=?", (owner,))}
+
+
+def reviews_for(sid) -> list:
+    with db() as con:
+        return [dict(r) for r in con.execute("SELECT * FROM reviews WHERE sid=? ORDER BY id DESC LIMIT 20", (sid,))]
+
+
+def review_stats() -> dict:
+    """sid → (media notelor, numărul de recenzii), pentru căutare și clasament."""
+    with db() as con:
+        return {r["sid"]: (round(float(r["avg"]), 1), r["n"]) for r in con.execute(
+            "SELECT sid, AVG(stars) AS avg, COUNT(*) AS n FROM reviews GROUP BY sid")}
 
 
 # ---------- panoul specialistului ----------
@@ -372,10 +450,12 @@ def set_document_status(doc_id, status):
 
 
 def bookings_for_spec(sid, from_day=None):
+    """Programările viitoare, plus cele trecute pe care specialistul încă nu le-a marcat."""
     from_day = from_day or today().isoformat()
     with db() as con:
         return [dict(r) for r in con.execute(
-            "SELECT * FROM bookings WHERE sid=? AND day>=? ORDER BY day, hour", (sid, from_day))]
+            "SELECT * FROM bookings WHERE sid=? AND (day>=? OR status='programata') ORDER BY day, hour",
+            (sid, from_day))]
 
 
 def stats():
@@ -383,4 +463,7 @@ def stats():
         q = lambda sql: con.execute(sql).fetchone()[0]
         return {"bookings": q("SELECT COUNT(*) FROM bookings"),
                 "pending_docs": q("SELECT COUNT(*) FROM documents WHERE status LIKE 'În verificare%' OR status LIKE 'Semnalat%'"),
-                "pros": q("SELECT COUNT(*) FROM pros")}
+                "pros": q("SELECT COUNT(*) FROM pros"),
+                "held": q("SELECT COUNT(*) FROM bookings WHERE status='tinuta'"),
+                "noshow": q("SELECT COUNT(*) FROM bookings WHERE status='neprezentare'"),
+                "reviews": q("SELECT COUNT(*) FROM reviews")}
