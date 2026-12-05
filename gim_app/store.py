@@ -80,6 +80,15 @@ def _get_pool():
     global _pool
     if _pool is None:
         from psycopg_pool import ConnectionPool
+        # O singură încercare de conectare, cu mesaj clar. Fără ea, pool-ul ar reîncerca la nesfârșit
+        # cu o parolă greșită, iar Supabase blochează temporar conexiunile (ECIRCUITBREAKER).
+        try:
+            psycopg.connect(DATABASE_URL, connect_timeout=10, prepare_threshold=None).close()
+        except psycopg.OperationalError as e:
+            raise RuntimeError(
+                "Nu mă pot conecta la Supabase. Verifică DATABASE_URL în Vercel: utilizatorul trebuie să fie "
+                "postgres.<id-proiect>, iar parola cea actuală, fără [ ] și fără spații. Detalii: "
+                + str(e).strip().splitlines()[0]) from None
         # prepare_threshold=None: pooler-ul Supabase pe portul 6543 („transaction mode”) nu acceptă prepared statements.
         _pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=4, open=True,
                                kwargs={"prepare_threshold": None, "row_factory": _row_factory},
