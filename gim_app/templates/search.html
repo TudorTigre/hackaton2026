@@ -19,21 +19,7 @@
   <a class="chip{{ ' on' if not f.dom }}" href="{{ url_for('home', sec=f.sec) }}">Toate domeniile</a>
   {% for d in SEC[f.sec].dom %}<a class="chip{{ ' on' if d==f.dom }}" href="{{ url_for('home', sec=f.sec, dom=d) }}">{{ d }}</a>{% endfor %}
  </div>
- <div class="grid">
-  <form class="flt" method="get" action="{{ url_for('home') }}">
-   <input type="hidden" name="sec" value="{{ f.sec }}"><input type="hidden" name="dom" value="{{ f.dom }}">
-   <div><label for="q">Caută</label><input type="search" id="q" name="q" value="{{ f.q }}" placeholder="ex. kinetoterapeut genunchi"></div>
-   <div><span class="lb">Ce urmărești?</span><div class="needs">
-    {% for k, v in NEEDS.items() %}<label class="chip"><input type="checkbox" name="need" value="{{ k }}"{{ ' checked' if k in f.needs }}>{{ v }}</label>{% endfor %}
-   </div></div>
-   <div><label for="role">Tip de specialist</label><select id="role" name="role"><option value="">Toți ({{ roles|length }} tipuri)</option>{% for r in roles %}<option{{ ' selected' if r==f.role }}>{{ r }}</option>{% endfor %}</select></div>
-   <div><label for="city">Oraș</label><select id="city" name="city"><option value="">Toate orașele</option>{% for c in cities %}<option{{ ' selected' if c==f.city }}>{{ c }}</option>{% endfor %}</select></div>
-   <div><label for="max">Buget maxim pe ședință (lei)</label><select id="max" name="max">{% for v in [350, 250, 200, 150, 120, 100] %}<option value="{{ v }}"{{ ' selected' if v==f.max }}>{{ 'Orice preț' if v==350 else 'până la ' ~ v ~ ' lei' }}</option>{% endfor %}</select></div>
-   <div><label for="sort">Ordine</label><select id="sort" name="sort">{% for k, v in [('rec','Recomandați'),('soon','Primul loc liber'),('price','Preț crescător'),('rate','Cele mai bune note')] %}<option value="{{ k }}"{{ ' selected' if k==f.sort }}>{{ v }}</option>{% endfor %}</select></div>
-   <label class="tg"><input type="checkbox" name="ver" value="1"{{ ' checked' if f.ver }}> Doar profiluri verificate</label>
-   <button class="btn" type="submit">Aplică filtrele</button>
-   <a class="chip" href="{{ url_for('home', sec=f.sec) }}">Resetează filtrele</a>
-  </form>
+ <div class="grid nof">
   <section>
    <div class="rh"><h2>{{ rows|length }} {{ SEC[f.sec].one if rows|length==1 else SEC[f.sec].many }}{% if f.dom %} · {{ f.dom }}{% endif %}{% if f.city %} · {{ f.city }}{% endif %}</h2></div>
    <div id="list">

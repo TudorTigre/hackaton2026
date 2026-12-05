@@ -313,11 +313,11 @@ PHYSICAL = ("sala", "aer_liber")                       # locuri care au nevoie d
 def place_label(s: "Specialist", key: str) -> str:
     """Unde are loc ședința, în cuvinte, pentru atlet."""
     if key == "online":
-        return "Online · primești linkul în Inbox"
+        return "Online"
     if key == "domiciliu":
-        return "La domiciliul tău · stabiliți adresa în Inbox"
-    where = s.address or "locul îl stabiliți în Inbox"
-    return f"{'Sală / cabinet' if key == 'sala' else 'În aer liber'} · {where}"
+        return "La domiciliul tău"
+    label = "Sală / cabinet" if key == "sala" else "În aer liber"
+    return f"{label} · {s.address}" if s.address else label
 
 
 def remove_registered(sid: int) -> None:

@@ -426,9 +426,14 @@ def documents(owner):
 
 # Primii octeți ai fișierului („magic bytes”) spun tipul real, indiferent de extensie.
 SIGNATURES = {b"%PDF-": "PDF", b"\x89PNG\r\n\x1a\n": "PNG", b"\xff\xd8\xff": "JPEG"}
+HEIF_BRANDS = (b"heic", b"heix", b"hevc", b"heif", b"mif1", b"msf1")        # pozele făcute cu iPhone-ul
 
 
 def file_kind(head: bytes):
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "WEBP"
+    if head[4:8] == b"ftyp" and head[8:12] in HEIF_BRANDS:
+        return "HEIC"
     return next((k for sig, k in SIGNATURES.items() if head.startswith(sig)), None)
 
 
@@ -440,7 +445,7 @@ def add_document(owner, title, content: bytes) -> str:
     """
     kind = file_kind(content[:16])
     if not kind:
-        return "Respins: fișierul nu e PDF, PNG sau JPEG"
+        return "Respins: fișierul nu e PDF sau o poză (JPEG, PNG, HEIC, WebP)"
     digest = hashlib.sha256(content).hexdigest()
     with db() as con:
         other = con.execute("SELECT owner FROM documents WHERE sha256=?", (digest,)).fetchall()

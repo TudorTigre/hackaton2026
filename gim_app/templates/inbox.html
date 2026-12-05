@@ -13,7 +13,7 @@
    <span>{% if c.unread %}<b class="n">{{ c.unread }}</b>{% endif %}<small>{{ c.updated[11:16] if c.updated[:10] == today_iso else c.updated[8:10] ~ '.' ~ c.updated[5:7] }}</small></span>
   </a>
  {% else %}
-  <div class="empty"><b>Nu ai încă mesaje.</b><br>{% if me_user.role == 'user' %}Deschide profilul unui specialist și apasă „Trimite un mesaj”.<br><br><a class="btn" href="{{ url_for('home') }}">Caută un specialist</a>{% else %}Când un atlet îți scrie, conversația apare aici.{% endif %}</div>
+  <div class="empty"><b>Nu ai încă mesaje.</b><br>{% if me_user.role == 'user' %}Conversațiile cu specialiștii apar aici.<br><br><a class="btn" href="{{ url_for('home') }}">Caută un specialist</a>{% else %}Când un atlet îți scrie, conversația apare aici.{% endif %}</div>
  {% endfor %}
  </div>
 </div></main>

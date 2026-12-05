@@ -96,8 +96,9 @@ def sync_shared_state() -> None:
 
 
 PUBLIC = {"login", "register", "static", "terms", "privacy", "welcome", "confirm_email"}  # singurele pagini disponibile fără cont
-# Până își confirmă emailul, contul nou nu poate face programări, plăti, scrie mesaje sau trimite documente.
-NEEDS_EMAIL = {"book", "pay", "message_specialist", "inbox_thread", "upload", "review"}
+# Până își confirmă emailul, contul nou nu poate face programări, plăti sau scrie mesaje.
+# (Specialistul își poate completa profilul și trimite documentele: altfel cererea lui nu ajunge la admin.)
+NEEDS_EMAIL = {"book", "pay", "message_specialist", "inbox_thread", "review"}
 
 
 @app.before_request
@@ -885,7 +886,7 @@ def admin():
     counts = {r: sum(1 for u in users if u["role"] == r) for r in accounts.ROLES}
     test_specs = [BY_ID[u["spec_id"]] for u in users if u["role"] == "specialist" and u["spec_id"] in BY_ID]
     return render_template("admin.html", users=users, docs=docs, counts=counts, st=store.stats(), view="admin",
-                           test_specs=test_specs,
+                           test_specs=test_specs, doc_owners={d["owner"] for d in docs},
                            demo_specs=sum(1 for s in SPECIALISTS if s.demo), msg=request.args.get("msg"))
 
 

@@ -41,7 +41,7 @@
   <h2>Conturi</h2><p>Un cont suspendat nu mai poate intra; sesiunile lui active se închid.</p>
   <div class="scroll"><table class="tt">
    <tr><th>Nume</th><th>Email</th><th>Rol</th><th>Creat</th><th></th></tr>
-   {% for u in users %}<tr><td>{{ u.name }}{% if u.spec_id %} · <a href="{{ url_for('profile', sid=u.spec_id) }}">profil</a>{% endif %}</td><td>{{ u.email }}{% if not u.email_ok %} <small style="color:var(--bad)">(neconfirmat)</small>{% endif %}</td><td>{{ ROLES[u.role] }}</td><td>{{ u.created[:10] }}</td>
+   {% for u in users %}<tr><td>{{ u.name }}{% if u.spec_id %} · <a href="{{ url_for('profile', sid=u.spec_id) }}">profil</a>{% endif %}</td><td>{{ u.email }}{% if not u.email_ok %} <small style="color:var(--bad)">(neconfirmat)</small>{% endif %}</td><td>{{ ROLES[u.role] }}{% if u.role == 'specialist' %}<br><small style="color:var(--mu)">{{ 'documente trimise' if ('u' ~ u.id) in doc_owners else ('profil completat, fără documente' if u.spec_id else 'profil necompletat') }}</small>{% endif %}</td><td>{{ u.created[:10] }}</td>
     <td>{% if u.role != 'admin' %}<form method="post" action="{{ url_for('admin_user', uid=u.id) }}">{{ csrf_field() }}<button class="btn {{ 'gh' if u.active }}" name="activ" value="{{ 0 if u.active else 1 }}" style="min-height:36px">{{ 'Suspendă' if u.active else 'Reactivează' }}</button></form>{% endif %}</td></tr>{% endfor %}
   </table></div>
  </div>
