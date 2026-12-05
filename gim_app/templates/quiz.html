@@ -18,7 +18,7 @@
    {% set goal_items = NEEDS.items() if tr else [('d','Am o durere'),('r','Recuperare după accidentare sau operație'),('p','Performanță și prevenție'),('s','Greutate și alimentație'),('c','Pentru copilul meu'),('i','Sunt la început, vreau un sfat')] %}
    {{ opts('goals', goal_items, a.goals or []) }}</section>
   <section class="qq">{{ head('Pentru cine sunt ședințele?') }}
-   {{ opts('who', [('adult','Pentru mine (adult)'),('copil','Copil sub 12 ani'),('adolescent','Adolescent 12–17 ani'),('senior','Senior 60+')], a.who or 'adult', false) }}</section>
+   {{ opts('who', [('','Nu contează'),('adult','Pentru mine (adult)'),('copil','Copil sub 12 ani'),('adolescent','Adolescent 12–17 ani'),('senior','Senior 60+')], a.who or '', false) }}</section>
   <section class="qq">{{ head('Ce nivel ai acum?' if tr else 'Cât de activ ești sportiv?') }}
    {{ opts('level', LEVELS.items() if tr else [('incepator','Fac puțină mișcare'),('intermediar','Fac sport regulat'),('avansat','Mă antrenez intens'),('competitie','Concurez')], a.level or '', false) }}</section>
   <section class="qq">{{ head('Ce fel de antrenor te motivează?' if tr else 'Ce fel de terapeut preferi?') }}

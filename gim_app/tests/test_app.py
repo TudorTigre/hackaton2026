@@ -836,3 +836,19 @@ if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn(); print("ok", name)
+
+
+def test_age_group_optional():
+    """Vârsta nespusă = „Nu contează”: nu ascundem antrenorii de copii/adolescenți."""
+    import llm
+    form = lambda **kw: matching.parse(MultiDict([("sec", "tr"), ("area", "tr:"), *kw.items()]))
+    a = form()
+    assert a["who"] == "" and "who" not in llm.SCHEMA["required"]
+    any_age, adults = {s.id for s, _ in matching.candidates(a)}, {s.id for s, _ in matching.candidates(form(who="adult"))}
+    assert adults < any_age                                   # fără filtru apar și cei care nu lucrează cu adulți
+    assert llm.to_answers({"sec": "tr", "dom": "Fotbal"})["who"] == ""          # Gemini n-a spus vârsta
+    assert llm.to_answers(llm.local("caut antrenor de fotbal in Cluj"))["who"] == ""
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    page = c.get("/survey?sec=tr").get_data(as_text=True)
+    assert 'name="who" value="" checked' in page and "Nu contează" in page

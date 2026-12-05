@@ -122,13 +122,13 @@ def candidates(a: dict):
     if a.get("city_raw") and not a.get("city"):
         return                             # oraș necunoscut: nu inventăm rezultate din altă parte
     area = geo.nearby(a["city"]) if a.get("city") else None
-    age = AGE_OF.get(a.get("who"), "adulti")
+    age = AGE_OF.get(a.get("who"))                     # None = nu contează
     for s in SPECIALISTS:
         if s.sec != a["sec"] or (a.get("dom") and s.dom != a["dom"]):
             continue
         if area is not None and s.city not in area:
             continue
-        if age not in s.ages:
+        if age and age not in s.ages:
             continue
         if a.get("budget") and s.price > a["budget"] * (1 + PRICE_TOLERANCE):
             continue
@@ -220,7 +220,7 @@ def parse(form) -> dict:
     return {
         "sec": sec, "dom": dom,
         "goals": [g for g in form.getlist("goals") if g in NEEDS][:3],
-        "who": form.get("who") if form.get("who") in AGE_OF else "adult",
+        "who": form.get("who") if form.get("who") in AGE_OF else "",         # gol = nu contează (fără filtru de vârstă)
         "level": form.get("level") if form.get("level") in LEVELS else "",
         "style": form.get("style") if form.get("style") in STYLES else "oricare",
         "times": [t for t in form.getlist("times") if t in TIMES],

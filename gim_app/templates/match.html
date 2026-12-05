@@ -8,7 +8,7 @@
  <p class="lead">
   {% if res.results %}{% set n = res.considered %}Am comparat {{ ('un singur ' ~ SEC[a.sec].one) if n == 1 else (n ~ ' ' ~ SEC[a.sec].many) }} care {{ 'îndeplinește' if n == 1 else 'îndeplinesc' }} condițiile obligatorii{% if a.city %} (în zona {{ a.city }}, pe 35 km){% endif %} cu răspunsurile tale{% if res.results|length > 1 %}. Iată primii {{ res.results|length }}{% endif %}.
   {% elif a.city_raw and not a.city %}Momentan nu există {{ SEC[a.sec].many }}{% if a.dom %} de {{ a.dom|lower }}{% endif %} în {{ a.city_raw }}.
-  {% elif a.city %}Momentan nu există {{ SEC[a.sec].many }}{% if a.dom %} de {{ a.dom|lower }}{% endif %} în {{ a.city }} sau la cel mult 35 km care să lucreze cu {{ {'copil':'copii','adolescent':'adolescenți','senior':'seniori'}.get(a.who, 'adulți') }}{% if a.budget %} în bugetul tău{% endif %}.
+  {% elif a.city %}Momentan nu există {{ SEC[a.sec].many }}{% if a.dom %} de {{ a.dom|lower }}{% endif %} în {{ a.city }} sau la cel mult 35 km{% if a.who %} care să lucreze cu {{ {'copil':'copii','adolescent':'adolescenți','senior':'seniori'}.get(a.who, 'adulți') }}{% endif %}{% if a.budget %} în bugetul tău{% endif %}.
   {% else %}Niciun specialist nu îndeplinește toate condițiile obligatorii. Încearcă alt sport sau un buget mai mare.{% endif %}
  </p>
  {% if from_text %}<div class="aiu">
