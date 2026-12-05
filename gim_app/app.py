@@ -1079,21 +1079,33 @@ def api_chat():
 
 @app.get("/tehnic")
 def tech():
+    """Pagina tehnică: cum funcționează GIM, cu cifre calculate live la fiecare încărcare."""
     t0 = time.perf_counter()
     sample = search_engine.INDEX.search("kinetoterapet genunchi Iasi")         # cu o greșeală de scriere intenționată
     search_ms = (time.perf_counter() - t0) * 1000
-    examples = []
-    for text in ["mă doare genunchiul când alerg", "vreau să slăbesc 5 kile", "am emoții mari la concursuri",
-                 "mi-am rupt ligamentele la fotbal", "fiica mea vrea la înot"]:
-        label, p = nlu.MODEL.predict(text)
-        examples.append((text, nlu.INTENT_NAMES.get(label, "—"), round(p * 100)))
+    sentence = "Am 35 de ani, mă doare genunchiul după alergat, caut pe cineva răbdător în Cluj, seara, până în 150 de lei"
+    t0 = time.perf_counter()
+    local = llm.to_answers(llm.local(sentence))                                # analiza locală (fără apel la Gemini)
+    local_ms = (time.perf_counter() - t0) * 1000
+    with store.db() as con:
+        q = lambda sql: con.execute(sql).fetchone()[0]
+        counts = {"Conturi": q("SELECT COUNT(*) FROM users"), "Specialiști cu profil": q("SELECT COUNT(*) FROM pros"),
+                  "Programări": q("SELECT COUNT(*) FROM bookings"), "Ședințe evaluate": q("SELECT COUNT(*) FROM evaluations"),
+                  "Recenzii": q("SELECT COUNT(*) FROM reviews"), "Documente salvate": q("SELECT COUNT(*) FROM doc_files"),
+                  "Poze de profil": q("SELECT COUNT(*) FROM avatars")}
+    total_w = sum(w for _, w in matching.CRITERIA.values())
     return render_template(
         "tech.html", view="", search_ms=round(search_ms, 2), sample_hits=len(sample),
         terms=len(search_engine.INDEX.postings), avgdl=round(search_engine.INDEX.avgdl, 1), docs=search_engine.INDEX.n,
-        nb_vocab=len(nlu.MODEL.vocab), nb_acc=nlu.CV_ACCURACY, nb_phrases=nlu.MODEL.n_docs, examples=examples,
         cache=store._next_free_cached.cache_info(), cities=len(geo.CITY_COORDS), radius=geo.RADIUS_KM,
         voluntari=sorted(geo.nearby("Voluntari").items(), key=lambda x: x[1]), mean=round(ranking.GLOBAL_MEAN, 3),
-        weights=ranking.WEIGHTS, prior=ranking.PRIOR_REVIEWS)
+        weights=ranking.WEIGHTS, prior=ranking.PRIOR_REVIEWS, counts=counts,
+        db="Postgres (Supabase, Frankfurt)" if store.DATABASE_URL else "SQLite (fișier local)",
+        region=os.environ.get("VERCEL_REGION") or ("fra1" if os.environ.get("VERCEL") else "local"),
+        version=store.shared_version(), gemini=llm.enabled(), model=llm.model_name(), timeout=llm.TIMEOUT,
+        sentence=sentence, understood=llm.summary(local), local_ms=round(local_ms, 2),
+        criteria=[(label, round(w / total_w * 100)) for label, w in matching.CRITERIA.values()],
+        eval_cats=data.EVAL_CATS, EVAL_STATUS=data.EVAL_STATUS)
 
 
 @app.errorhandler(404)
