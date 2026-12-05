@@ -1,32 +1,46 @@
 {% extends "base.html" %}
-{% from "_quiz_macros.html" import area_select, opts, style_cards with context %}
+{% from "_quiz_macros.html" import opts with context %}
+{% set tr = sec == 'tr' %}
 {% block title %}Testul de potrivire — GIM{% endblock %}
+{% block sec %}{{ sec }}{% endblock %}
 {% block body %}
+{% set q = namespace(n=0) %}
+{% macro head(title, note='') %}{% set q.n = q.n + 1 %}<h2><i>{{ q.n }}</i>{{ title }}{% if note %} <small>{{ note }}</small>{% endif %}</h2>{% endmacro %}
 <main class="page"><div class="wrap qz">
- <h1>Ce antrenor ți se potrivește?</h1>
- <p class="lead">Răspunde la câteva întrebări (cam un minut). Le comparăm cu ce a declarat fiecare specialist la înregistrare și îți arătăm cei mai potriviți, cu motivul pentru fiecare. Poți sări peste orice întrebare.</p>
- <form method="post" action="{{ url_for('quiz') }}">{{ csrf_field() }}
-  <section class="qq"><h2><i>1</i>Ce cauți?</h2>
-   {{ area_select('area', a.sec ~ ':' ~ (a.dom or '') if a else 'tr:', 'Antrenor — încă nu știu sportul', 'Terapeut — încă nu știu domeniul') }}</section>
-  <section class="qq"><h2><i>2</i>Ce vrei să obții? <small>până la 3</small></h2>{{ opts('goals', NEEDS.items(), a.goals or []) }}</section>
-  <section class="qq"><h2><i>3</i>Pentru cine sunt ședințele?</h2>
+ <p class="crumb"><a href="{{ url_for('start') }}">‹ Alege serviciul</a> · <b>{{ 'Antrenor personal' if tr else 'Terapie pentru sportivi' }}</b> · <a href="{{ url_for('quiz', sec='te' if tr else 'tr') }}">schimbă în {{ 'terapie' if tr else 'antrenor personal' }}</a></p>
+ <h1>{{ 'Ce antrenor ți se potrivește?' if tr else 'Ce terapeut ți se potrivește?' }}</h1>
+ <p class="lead">Răspunde la câteva întrebări (cam un minut). Le comparăm cu ce a declarat fiecare {{ SEC[sec].one }} la înregistrare și îți arătăm cei mai potriviți, cu motivul pentru fiecare. Poți sări peste orice întrebare.</p>
+ <form method="post" action="{{ url_for('quiz') }}">{{ csrf_field() }}<input type="hidden" name="sec" value="{{ sec }}">
+  <section class="qq">{{ head('Ce sport practici sau vrei să practici?' if tr else 'Ce fel de terapie cauți?') }}
+   <select name="area" class="inp"><option value="{{ sec }}:">{{ 'Încă nu știu sportul' if tr else 'Nu știu, recomandă-mi tu' }}</option>
+    {% for d in SEC[sec].dom %}<option value="{{ sec }}:{{ d }}"{{ ' selected' if d == a.dom }}>{{ d }}</option>{% endfor %}</select></section>
+  <section class="qq">{{ head('Ce vrei să obții?' if tr else 'Ce te aduce la terapeut?', 'până la 3') }}
+   {% set goal_items = NEEDS.items() if tr else [('d','Am o durere'),('r','Recuperare după accidentare sau operație'),('p','Performanță și prevenție'),('s','Greutate și alimentație'),('c','Pentru copilul meu'),('i','Sunt la început, vreau un sfat')] %}
+   {{ opts('goals', goal_items, a.goals or []) }}</section>
+  <section class="qq">{{ head('Pentru cine sunt ședințele?') }}
    {{ opts('who', [('adult','Pentru mine (adult)'),('copil','Copil sub 12 ani'),('adolescent','Adolescent 12–17 ani'),('senior','Senior 60+')], a.who or 'adult', false) }}</section>
-  <section class="qq"><h2><i>4</i>Ce nivel ai acum?</h2>{{ opts('level', LEVELS.items(), a.level or '', false) }}</section>
-  <section class="qq"><h2><i>5</i>Ce fel de antrenor te motivează?</h2>{{ style_cards('style', a.style, true) }}</section>
-  <section class="qq"><h2><i>6</i>Când poți să vii?</h2>
+  <section class="qq">{{ head('Ce nivel ai acum?' if tr else 'Cât de activ ești sportiv?') }}
+   {{ opts('level', LEVELS.items() if tr else [('incepator','Fac puțină mișcare'),('intermediar','Fac sport regulat'),('avansat','Mă antrenez intens'),('competitie','Concurez')], a.level or '', false) }}</section>
+  <section class="qq">{{ head('Ce fel de antrenor te motivează?' if tr else 'Ce fel de terapeut preferi?') }}
+   <div class="opts cards">{% for k, v in STYLES.items() %}<label class="opt card2"><input type="radio" name="style" value="{{ k }}"{{ ' checked' if k == a.style }}><span><b>{{ v[0] }}</b><small>{{ v[1] }}</small></span></label>{% endfor %}
+    <label class="opt card2"><input type="radio" name="style" value="oricare"{{ ' checked' if a.style in (None, '', 'oricare') }}><span><b>Nu contează</b><small>Mă adaptez la orice stil.</small></span></label></div></section>
+  <section class="qq">{{ head('Când poți să vii?') }}
    <div class="opts">{% for k, v in TIMES.items() %}<label class="opt"><input type="checkbox" name="times" value="{{ k }}"{{ ' checked' if k in (a.times or []) }}><span>{{ v[0] }} <small>{{ v[1] }}</small></span></label>{% endfor %}</div></section>
-  <section class="qq"><h2><i>7</i>Unde ți-ar plăcea ședințele?</h2>{{ opts('places', PLACES.items(), a.places or []) }}</section>
-  <section class="qq"><h2><i>8</i>Individual sau în grup?</h2>{{ opts('format', [('individual','Individual'),('grup','În grup mic'),('oricare','Nu contează')], a.format or 'oricare', false) }}</section>
-  <section class="qq two"><div><h2><i>9</i>În ce oraș?</h2>
+  <section class="qq">{{ head('Unde ți-ar plăcea ședințele?') }}
+   {{ opts('places', PLACES.items() if tr else [('sala','La cabinet'),('domiciliu','Acasă la mine'),('online','Online')], a.places or []) }}</section>
+  {% if tr %}<section class="qq">{{ head('Individual sau în grup?') }}
+   {{ opts('format', [('individual','Individual'),('grup','În grup mic'),('oricare','Nu contează')], a.format or 'oricare', false) }}</section>{% endif %}
+  <section class="qq two"><div>{{ head('În ce oraș?') }}
     <input class="inp" name="city" list="orase" value="{{ a.city_raw or '' }}" placeholder="ex. București, Voluntari, Cluj" autocomplete="address-level2">
     <datalist id="orase">{% for c in ALL_CITIES %}<option value="{{ c }}">{% endfor %}</datalist>
     <p class="hint">Căutăm pe o rază de 35 km în jurul orașului.</p></div>
-   <div><h2><i>10</i>Buget pe ședință</h2>
+   <div>{{ head('Buget pe ședință') }}
     <select class="inp" name="budget">{% for v in [0, 100, 150, 200, 250, 300] %}<option value="{{ v }}"{{ ' selected' if v == (a.budget or 0) }}>{{ 'Nu contează' if v == 0 else 'până la ' ~ v ~ ' lei' }}</option>{% endfor %}</select>
     <p class="hint">Plătești direct specialistului, GIM nu ia comision.</p></div></section>
-  <section class="qq"><h2><i>11</i>Ce contează cel mai mult pentru tine? <small>alege 1–2</small></h2>{{ opts('priorities', PRIORITIES.items(), a.priorities or []) }}
+  <section class="qq">{{ head('Ce contează cel mai mult pentru tine?', 'alege 1–2') }}
+   {{ opts('priorities', PRIORITIES.items() if tr else PRIORITIES.items()|rejectattr('0', 'equalto', 'level')|list, a.priorities or []) }}
    <p class="hint">Criteriile alese primesc pondere dublă în calculul potrivirii.</p></section>
-  <div class="qa"><button class="btn" type="submit">Arată-mi antrenorii potriviți</button><a class="chip" href="{{ url_for('home', skip=1) }}">Sari peste, vreau să caut singur</a></div>
+  <div class="qa"><button class="btn" type="submit">{{ 'Arată-mi antrenorii potriviți' if tr else 'Arată-mi terapeuții potriviți' }}</button><a class="chip" href="{{ url_for('home', skip=1, sec=sec) }}">Sari peste, vreau să caut singur</a></div>
  </form>
 </div></main>
 {% endblock %}

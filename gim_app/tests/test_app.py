@@ -94,8 +94,15 @@ def test_file_kind_and_hash():
 
 def test_pages_and_booking():
     c = app.test_client()
-    assert c.get("/").status_code == 302                    # prima vizită → testul de potrivire
-    assert c.get("/potrivire").status_code == 200
+    r = c.get("/")                                          # prima vizită → alegerea serviciului
+    assert r.status_code == 302 and r.location.endswith("/start")
+    assert c.get("/start").status_code == 200
+    assert c.get("/potrivire").status_code == 302           # testul vine după alegerea serviciului
+    tr_page = c.get("/potrivire?sec=tr").get_data(as_text=True)
+    te_page = c.get("/potrivire?sec=te").get_data(as_text=True)
+    assert "Ce antrenor ți se potrivește?" in tr_page and "Individual sau în grup?" in tr_page
+    assert "Ce terapeut ți se potrivește?" in te_page and "Kinetoterapie" in te_page and "Fotbal" not in te_page
+    assert ">10</i>" in te_page and ">11</i>" in tr_page    # numerotarea se adaptează
     for url in ["/", "/?sec=te&dom=Kinetoterapie&city=Iași", "/?q=portar+fotbl", "/tehnic", "/specialisti",
                 "/api/specialisti?q=kineto", "/api/specialisti/1/sloturi"]:
         assert c.get(url).status_code == 200, url
@@ -158,6 +165,16 @@ def test_registration_and_match():
     assert best and best[0]["s"].id == sid                               # se potrivește perfect → primul
     assert c.post("/potrivire", data={"area": "tr:Padel", "city": "Iași", "style": "distractiv"}).status_code == 302
     assert "Ana Testescu" in c.get("/potrivire/rezultate").get_data(as_text=True)
+
+
+def test_therapy_quiz():
+    c = app.test_client()
+    r = c.post("/potrivire", data={"sec": "te", "area": "te:", "goals": ["d"], "who": "senior", "city": "Brasov"})
+    assert r.status_code == 302
+    page = c.get("/potrivire/rezultate").get_data(as_text=True)
+    assert "terapeuți" in page or "terapeut" in page
+    res = matching.match(matching.parse(MultiDict([("sec", "te"), ("area", "te:"), ("who", "senior")])))
+    assert res["results"] and all(r["s"].sec == "te" and "seniori" in r["s"].ages for r in res["results"])
 
 
 def test_csrf():

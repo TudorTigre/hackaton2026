@@ -162,8 +162,8 @@ def match(a: dict, k: int = 5) -> dict:
 
 def parse(form) -> dict:
     """Transformă formularul în răspunsuri validate (orice valoare necunoscută e ignorată)."""
-    sec, _, dom = form.get("area", "tr:").partition(":")      # ex. „tr:Fotbal” sau „te:” (orice domeniu)
-    sec = sec if sec in SEC else "tr"
+    sec, _, dom = form.get("area", "").partition(":")         # ex. „tr:Fotbal” sau „te:” (orice domeniu)
+    sec = sec if sec in SEC else (form.get("sec") if form.get("sec") in SEC else "tr")
     dom = dom if dom in SEC[sec]["dom"] else ""
     budget = form.get("budget", "")
     return {

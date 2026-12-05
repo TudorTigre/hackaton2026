@@ -111,7 +111,7 @@ def home():
     if request.args.get("skip"):
         session["seen_quiz"] = True
     elif not session.get("seen_quiz") and not request.args:
-        return redirect(url_for("quiz"))                # la prima vizită: testul de potrivire
+        return redirect(url_for("start"))               # la prima vizită: alegi serviciul, apoi testul
     rows, roles, f = run_search(request.args)
     counts = {k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC}
     return render_template("search.html", rows=rows, roles=roles, cities=CITIES, f=f, counts=counts, view="cauta")
@@ -119,13 +119,25 @@ def home():
 
 # ---------- testul de potrivire ----------
 
+@app.get("/start")
+def start():
+    """Primul ecran: atletul alege serviciul (antrenor personal sau terapie), apoi primește testul potrivit."""
+    return render_template("start.html", view="potrivire",
+                           counts={k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC})
+
+
 @app.route("/potrivire", methods=["GET", "POST"])
 def quiz():
     session["seen_quiz"] = True
     if request.method == "POST":
         session["quiz"] = matching.parse(request.form)
         return redirect(url_for("quiz_results"))
-    return render_template("quiz.html", a=session.get("quiz") or {}, view="potrivire")
+    prev = session.get("quiz") or {}
+    sec = request.args.get("sec") or prev.get("sec")
+    if sec not in SEC:
+        return redirect(url_for("start"))               # testul vine după alegerea serviciului
+    a = prev if prev.get("sec") == sec else {}          # răspunsurile vechi doar dacă sunt pentru același serviciu
+    return render_template("quiz.html", a=a, sec=sec, view="potrivire")
 
 
 @app.get("/potrivire/rezultate")

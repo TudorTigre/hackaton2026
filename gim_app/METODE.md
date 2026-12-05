@@ -184,7 +184,7 @@ Verificarea „ora e liberă?” urmată de „salvez programarea” are o probl
 
 ## 10. Testul de potrivire: analiză multi-criteriu
 
-**Problema.** La prima vizită, atletul răspunde la 11 întrebări:
+**Problema.** La prima vizită, atletul alege întâi serviciul: **antrenor personal** sau **terapie pentru sportivi**. Apoi primește testul pentru serviciul ales. Întrebările se adaptează: la terapie, prima întrebare e „Ce fel de terapie cauți?” (kinetoterapie, masaj, psihologie…), obiectivele devin „Am o durere” sau „Recuperare după accidentare”, nivelul devine „Cât de activ ești?”, locurile sunt cabinet, acasă sau online, iar întrebarea despre grup dispare. Atletul răspunde la 10–11 întrebări:
 - ce caută (antrenor sau terapeut) și ce sport;
 - obiectivele și pentru cine sunt ședințele (adult, copil, adolescent, senior);
 - nivelul și stilul de antrenor preferat;
@@ -264,10 +264,11 @@ Fiecare fișier are o singură responsabilitate și poate fi testat separat. Ave
 
 ## 12. Teste
 
-Rulați testele cu `python tests/test_app.py`. Sunt 18 teste, care verifică:
+Rulați testele cu `python tests/test_app.py`. Sunt 19 teste, care verifică:
 - distanța de editare, BM25 cu greșeli de scriere, Naive Bayes și acuratețea lui, haversine, media bayesiană;
 - conversații complete cu asistentul: sport inexistent în zonă, oraș necunoscut, Voluntari → București, semne grave;
 - token bucket, magic bytes și SHA-256 (duplicat pe alt cont);
+- fluxul de început (alegerea serviciului, apoi testul adaptat) și testul pentru terapie;
 - testul de potrivire: filtrele obligatorii (copii, oraș necunoscut, rază), ponderile, ordinea rezultatelor;
 - înregistrarea unui specialist nou și faptul că iese primul când atletul are exact preferințele lui;
 - toate paginile, o programare, blocarea dublei rezervări, invalidarea cache-ului, API-ul și CSRF.
@@ -276,7 +277,8 @@ Rulați testele cu `python tests/test_app.py`. Sunt 18 teste, care verifică:
 
 ## Demonstrația de 4 minute pentru juriu
 
-1. **Testul de potrivire:** deschideți site-ul pentru prima dată, deci apare testul. Alegeți Tenis, Performanță, Avansat, stil „Exigent”, seara, București, iar la „ce contează” bifați stilul. Rezultatele au cercul de potrivire, motivele, „De știut” și tabelul „Cum am calculat”. *„Analiză multi-criteriu cu ponderi personalizate și filtre de siguranță: un copil nu primește niciodată un antrenor doar pentru adulți.”*
+1. **Testul de potrivire:** deschideți site-ul pentru prima dată. Apare ecranul „Cu ce te putem ajuta?”: alegeți „Antrenor personal”, apoi Tenis, Performanță, Avansat, stil „Exigent”, seara, București, iar la „ce contează” bifați stilul. Rezultatele au cercul de potrivire, motivele, „De știut” și tabelul „Cum am calculat”. *„Analiză multi-criteriu cu ponderi personalizate și filtre de siguranță: un copil nu primește niciodată un antrenor doar pentru adulți.”*
+   Arătați și „Terapie pentru sportivi”: testul se schimbă singur, cu alte întrebări și altă culoare.
 2. **Specialist nou:** în „Sunt specialist”, creați un profil, apoi refaceți testul cu preferințele lui. Profilul nou iese primul, cu „Nou pe GIM”.
 3. **Căutare cu greșeală:** scrieți „portar fotbl” în căutare. Apar antrenorii de portari, cu procentul de potrivire și motivul. *„Aici rulează BM25, formula din Elasticsearch, scrisă de noi, plus Damerau–Levenshtein pentru greșeli.”*
 4. **Asistent cu text liber:** scrieți „vreau să mă apuc de fitness, sunt din Voluntari”. Asistentul afișează „Am înțeles: … · Naive Bayes”. După două întrebări arată antrenori din București, la 9 km. *„Clasificator antrenat de noi, plus haversine pentru zonă.”*

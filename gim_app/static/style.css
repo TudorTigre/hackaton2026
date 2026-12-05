@@ -282,3 +282,15 @@ span.slot{text-decoration:line-through;color:var(--mu);background:var(--sf);bord
 .regf .row2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media(max-width:700px){.regf .row2{grid-template-columns:minmax(0,1fr)}}
 .regf textarea{width:100%;min-height:90px;border:1.5px solid var(--ln);border-radius:12px;padding:10px 12px;background:var(--bg);font:inherit}
+/* ---- alegerea serviciului ---- */
+.st{max-width:900px}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:8px}
+.pk{display:grid;gap:10px;align-content:start;border:2px solid var(--ln);border-radius:24px;padding:24px;text-decoration:none;color:var(--ink);transition:border-color .15s,transform .15s}
+.pk:hover,.pk:focus-visible{transform:translateY(-2px)}
+.pk.tr:hover{border-color:var(--tr)}.pk.te:hover{border-color:var(--te)}
+.pk b{font-size:clamp(22px,3vw,28px);font-stretch:115%;line-height:1.1}
+.pk span{font-size:16px}.pk small{color:var(--mu);font-size:13.5px}
+.pk em{font-style:normal;font-weight:700;margin-top:4px}.pk.tr em{color:var(--tr)}.pk.te em{color:var(--te)}
+.skip{margin:22px 0 40px;color:var(--mu)}.skip a{color:inherit;font-weight:600}
+.crumb{color:var(--mu);font-size:14px;margin:0 0 6px}.crumb a{color:inherit}
+@media(max-width:640px){.pick{grid-template-columns:minmax(0,1fr)}}

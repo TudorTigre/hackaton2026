@@ -30,12 +30,12 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `store.py` | SQLite (programări, documente, program, conversații), cache LRU, verificarea fișierelor (magic bytes, SHA-256) |
 | `security.py` | CSRF, token bucket, antete de securitate (CSP fără JavaScript) |
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
-| `tests/test_app.py` | 18 teste |
+| `tests/test_app.py` | 19 teste |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
 ## Ce face
 
-- **Testul de potrivire** la prima vizită: 11 întrebări → cei mai potriviți 5 specialiști, cu procent, motive și calculul detaliat.
+- **Prima vizită**: atletul alege „Antrenor personal” sau „Terapie pentru sportivi”, apoi primește **testul de potrivire** adaptat serviciului (10–11 întrebări) → cei mai potriviți 5 specialiști, cu procent, motive și calculul detaliat.
 - **Înregistrarea specialiștilor** (în „Sunt specialist”): obiective, niveluri, vârste, stil, locuri, format; profilul apare imediat în căutare și în test.
 - **Căutare** cu filtre (sport, obiectiv, tip de specialist, oraș, buget, verificați, ordine).
 - **Profil** cu diplome, cursuri, premii (cu statusul verificării) și recenzii.
