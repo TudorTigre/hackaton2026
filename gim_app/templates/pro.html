@@ -26,6 +26,8 @@
    <div><label class="lb2">Cu ce vârste lucrezi?</label>{{ opts('ages', AGES.items(), m.ages or []) }}</div>
    <div><label class="lb2">Stilul tău</label>{{ style_cards('style', m.style or '', false) }}</div>
    <div><label class="lb2">Unde ții ședințele?</label>{{ opts('places', PLACES.items(), m.places or []) }}</div>
+   <div><label class="lb2" for="address">Adresa locației (sală, cabinet sau parc)</label><input class="inp" id="address" name="address" value="{{ m.address or '' }}" placeholder="ex. World Class, str. Memorandumului 28, Cluj-Napoca" maxlength="160">
+    <p class="hint" style="margin:4px 0 0">Obligatorie dacă lucrezi la sală, cabinet sau în aer liber. Pentru online și la domiciliu, detaliile le stabiliți în Inbox.</p></div>
    <div><label class="lb2">Format</label>{{ opts('formats', FORMATS.items(), m.formats or ['individual']) }}</div>
    <div><label class="lb2" for="about">Despre tine (apare pe profil)</label><textarea id="about" name="about" maxlength="600" placeholder="Cum arată o ședință cu tine, ce rezultate au clienții tăi…">{{ m.about or '' }}</textarea></div>
    <p class="hint">Programul de lucru îl setezi mai jos, o singură dată; din el calculăm automat orele libere și intervalele (dimineața, seara, weekend).</p>
@@ -46,12 +48,12 @@
     <p style="font-size:13px;color:var(--mu);margin:0">Butonul salvează și profilul de mai sus, ca să nu se piardă nimic. Verificăm tipul real al fișierului și amprenta lui SHA-256: aceeași diplomă pe două conturi e semnalată automat.</p>
    </div>
    {% if not docs %}<p class="hint">Încă n-ai trimis niciun document.</p>{% endif %}
-   <ul class="docs">{% for t, st in docs %}<li><span>{{ t }}</span><em style="color:{{ 'var(--te)' if st=='Verificat' else '#d93025' if st.startswith(('Respins','Semnalat')) else 'var(--mu)' }}">{{ ('✓ ' ~ st) if st=='Verificat' else st }}</em></li>{% endfor %}</ul>
+   <ul class="docs">{% for t, st in docs %}<li><span>{{ t }}</span><em style="color:{{ 'var(--good)' if st=='Verificat' else 'var(--bad)' if st.startswith(('Respins','Semnalat')) else 'var(--mu)' }}">{{ ('✓ ' ~ st) if st=='Verificat' else st }}</em></li>{% endfor %}</ul>
   </div>
   <div class="box">
    <h2 id="programari">Programările tale</h2><p>Se fac automat în orele tale libere. Le vezi aici și primești notificare în programul tău.</p>
    {% for b, w, past in upcoming %}
-   <div class="bk{{ ' past' if past and b.status != 'programata' }}" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ w.short }} {{ w.num }}</span><b style="font-size:19px">{{ '%02d' % w.hour }}:00</b></div><div><h3>{{ b.name }}</h3><p>{{ b.service }} · {{ b.price }} lei</p>
+   <div class="bk{{ ' past' if past and b.status != 'programata' }}" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ w.short }} {{ w.num }}</span><b style="font-size:19px">{{ '%02d' % w.hour }}:00</b></div><div><h3>{{ b.name }}</h3><p>{{ b.service }} · {{ b.price }} lei · {{ 'plătit cu cardul (simulat)' if b.paid else 'card, neplătit încă' if b.payment == 'card' else 'numerar la ședință' }}</p>{% if b.place %}<p>📍 {{ PLACES[b.place] }}</p>{% endif %}
     {% if b.status == 'tinuta' %}<span class="ok">✓ Ținută</span>
     {% elif b.status == 'neprezentare' %}<span class="stx no">✕ Neprezentare</span>
     {% elif past %}<p class="stx">A avut loc ședința?</p>

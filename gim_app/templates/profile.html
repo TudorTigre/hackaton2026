@@ -18,7 +18,7 @@
     <tr><td>Obiective</td><td>{% for n in s.needs %}{{ NEEDS[n] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
     <tr><td>Niveluri</td><td>{% for x in s.levels %}{{ LEVELS[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
     <tr><td>Vârste</td><td>{% for x in s.ages %}{{ AGES[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
-    <tr><td>Unde</td><td>{% for x in s.places %}{{ PLACES[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td>Unde</td><td>{% for x in s.places %}{{ place_label(s, x) }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
     <tr><td>Format</td><td>{% for x in s.formats %}{{ FORMATS[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
     <tr><td>Program</td><td>{% for x in s.times %}{{ TIMES[x][0] }}{{ ', ' if not loop.last }}{% endfor %} ({{ '%02d' % s.start }}:00–{{ '%02d' % s.end }}:00)</td></tr>
    </table>

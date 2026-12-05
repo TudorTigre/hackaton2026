@@ -104,7 +104,11 @@ def login(c, email, pw=accounts.demo_password()):
 
 def test_login_required():
     c = app.test_client()
-    for url in ["/", "/start", "/survey?sec=tr", "/specialist/1", "/asistent", "/tehnic", "/programari", "/inbox", "/admin"]:
+    r = c.get("/")
+    assert r.status_code == 302 and r.location.endswith("/bun-venit")          # vizitator nou: bun venit
+    page = c.get("/bun-venit").get_data(as_text=True)
+    assert "Get in Motion" in page and "Get started" in page and "/cont-nou" in page
+    for url in ["/start", "/survey?sec=tr", "/specialist/1", "/asistent", "/tehnic", "/programari", "/inbox", "/admin"]:
         r = c.get(url)
         assert r.status_code == 302 and "/login" in r.location, url        # fără cont → login
     assert "next=/specialist/1" in c.get("/specialist/1").location.replace("%2F", "/")   # revii unde voiai
@@ -136,9 +140,9 @@ def test_pages_and_booking():
     s = next(x for x in SPECIALISTS if x.demo and store.next_free(x))
     nf = store.next_free(s)
     assert c.get("/specialisti").status_code == 403 and c.get("/admin").status_code == 403
-    r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Test"})
+    r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Test", "plata": "numerar"})
     assert r.status_code == 302 and "/confirmare/" in r.location
-    r2 = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Altcineva"})
+    r2 = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Altcineva", "plata": "numerar"})
     assert "Ora tocmai a fost ocupată" in r2.get_data(as_text=True)
     assert store.next_free(s) != nf                         # cache-ul s-a invalidat după programare
     assert c.post("/asistent", data={"q": "vreau sa fac badminton in Cluj"}).status_code == 302
@@ -251,7 +255,8 @@ def test_registration_and_match():
     assert c.post("/specialisti/profil", data=form).status_code == 400      # sport inexistent + câmpuri lipsă
     form = {"name": "Ana Testescu", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "120",
             "years": "4", "needs": ["i", "s"], "levels": ["incepator"], "ages": ["adulti"], "style": "distractiv",
-            "places": ["sala", "aer_liber"], "formats": ["individual", "grup"], "about": "Padel pentru începători."}
+            "places": ["sala", "aer_liber"], "formats": ["individual", "grup"], "about": "Padel pentru începători.",
+            "address": "Baza Padel, str. Păcurari 10, Iași"}
     r = c.post("/specialisti/profil", data=form)
     assert r.status_code == 302
     sid = int(r.location.rsplit("/", 1)[1])
@@ -374,7 +379,7 @@ def test_session_status_and_reviews():
 
     # o ședință viitoare nu poate fi marcată; o neprezentare nu poate primi recenzie
     nf = store.next_free(BY_ID[sid])
-    athlete.post(f"/specialist/{sid}/programare?zi={nf['i']}&ora={nf['h']}", data={"svc": "0", "nume": "Maria Ionescu"})
+    athlete.post(f"/specialist/{sid}/programare?zi={nf['i']}&ora={nf['h']}", data={"svc": "0", "nume": "Maria Ionescu", "plata": "numerar"})
     future = [b for b in store.bookings_for_spec(sid) if b["status"] == "programata" and not store.started(b)][0]
     coach.post(f"/specialisti/programari/{future['id']}", data={"status": "tinuta"})
     assert store.get_booking_for_spec(sid, future["id"])["status"] == "programata"
@@ -416,12 +421,12 @@ def test_delete_account():
     coach.post("/cont-nou?rol=specialist", data={"name": "Radu Sters", "email": "radu@test.ro", "password": "parolabuna1", **AGREE})
     form = {"name": "Radu Sters", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "100",
             "years": "4", "needs": ["s"], "levels": ["incepator"], "ages": ["adulti"], "style": "distractiv",
-            "places": ["sala"], "formats": ["individual"], "about": "Test."}
+            "places": ["sala"], "formats": ["individual"], "about": "Test.", "address": "Sala Test, str. Unirii 1"}
     assert coach.post("/specialisti/profil", data=form).status_code == 302
     sid = accounts.authenticate("radu@test.ro", "parolabuna1")["spec_id"]
     athlete.post("/cont-nou?rol=user", data={"name": "Vlad Atlet", "email": "vlad@test.ro", "password": "parolabuna1", **AGREE})
     nf = store.next_free(BY_ID[sid])
-    athlete.post(f"/specialist/{sid}/programare?zi={nf['i']}&ora={nf['h']}", data={"svc": "0", "nume": "Vlad Atlet"})
+    athlete.post(f"/specialist/{sid}/programare?zi={nf['i']}&ora={nf['h']}", data={"svc": "0", "nume": "Vlad Atlet", "plata": "numerar"})
     athlete.post(f"/specialist/{sid}/mesaj", data={"body": "Salut"})
     assert store.bookings_for_spec(sid)
 
@@ -458,7 +463,7 @@ def test_admin_test_booking():
 
 PRO_FORM = {"name": "Irina Noua", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "110",
             "years": "5", "needs": ["s"], "levels": ["incepator"], "ages": ["adulti"], "style": "distractiv",
-            "places": ["sala"], "formats": ["individual"], "about": "Test."}
+            "places": ["sala"], "formats": ["individual"], "about": "Test.", "address": "Sala Test, str. Unirii 1"}
 
 
 def test_new_specialist_verification_steps():
@@ -503,6 +508,66 @@ def test_demo_profiles_off_by_default():
         assert not data.demo_profiles_enabled()
     finally:
         os.environ.clear(); os.environ.update(old)
+
+
+def _free_slots(s, n):
+    out = []
+    for i in range(14):
+        for x in store.slots(s, i) or []:
+            if not x["taken"]:
+                out.append((i, x["h"]))
+                if len(out) == n:
+                    return out
+    return out
+
+
+def test_package_of_four_sessions():
+    athlete = app.test_client(); login(athlete, "atlet@gim.ro")
+    s = next(x for x in SPECIALISTS if x.demo and "online" in x.places and "sala" in x.places) if any(
+        x.demo and "online" in x.places and "sala" in x.places for x in SPECIALISTS) else next(x for x in SPECIALISTS if x.demo)
+    picks = _free_slots(s, 4)
+    sel = ",".join(f"{d}-{h}" for d, h in picks)
+    # pagina arată orele alese și cere exact 4
+    page = athlete.get(f"/specialist/{s.id}/programare?svc=2&zi={picks[0][0]}&sel={sel}").get_data(as_text=True)
+    assert "Ședințele alese: 4 din 4" in page and "Confirmă pachetul" in page
+    r = athlete.post(f"/specialist/{s.id}/programare", data={"svc": "2", "sel": ",".join(sel.split(",")[:3]),
+                                                             "nume": "Maria", "plata": "numerar"})
+    assert r.status_code == 200 and "alege 4 ore diferite" in r.get_data(as_text=True)
+    before = len(store.my_bookings(athlete_owner := f"u{accounts.authenticate('atlet@gim.ro', accounts.demo_password())['id']}"))
+    r = athlete.post(f"/specialist/{s.id}/programare", data={"svc": "2", "sel": sel, "nume": "Maria", "plata": "card",
+                                                             "loc": s.places[-1]})
+    assert r.status_code == 302 and "/plata/" in r.location                       # cardul duce la plata simulată
+    bid = int(r.location.rsplit("/", 1)[1])
+    group = store.booking_group(athlete_owner, bid)
+    assert len(group) == 4 and len({(b["day"], b["hour"]) for b in group}) == 4
+    assert all(b["package"] == group[0]["package"] and not b["paid"] and b["place"] == s.places[-1] for b in group)
+    assert "ședința 4 din 4" in group[-1]["service"]
+    assert len(store.my_bookings(athlete_owner)) == before + 4
+    pay_page = athlete.get(f"/plata/{bid}").get_data(as_text=True)
+    assert "simulată" in pay_page and "card number" not in pay_page.lower() and 'name="card' not in pay_page
+    assert athlete.post(f"/plata/{bid}").status_code == 302
+    assert all(b["paid"] for b in store.booking_group(athlete_owner, bid))
+    conf = athlete.get(f"/confirmare/{bid}").get_data(as_text=True)
+    assert "Plătit cu cardul" in conf and conf.count("<li><b>") == 4
+    # aceleași ore nu mai pot fi luate: nici măcar parțial (totul sau nimic)
+    other = picks[:1] + _free_slots(s, 3)
+    r = athlete.post(f"/specialist/{s.id}/programare", data={"svc": "2", "sel": ",".join(f"{d}-{h}" for d, h in other),
+                                                             "nume": "Maria", "plata": "numerar"})
+    assert r.status_code == 200 and len(store.my_bookings(athlete_owner)) == before + 4
+
+
+def test_location_required_for_physical_places():
+    c = app.test_client()
+    c.post("/cont-nou?rol=specialist", data={"name": "Paul Loc", "email": "paul@test.ro", "password": "parolabuna1", **AGREE})
+    form = dict(PRO_FORM, name="Paul Loc", places=["sala"], address="")
+    r = c.post("/specialisti/profil", data=form)
+    assert r.status_code == 400 and "adresa locației" in r.get_data(as_text=True)
+    r = c.post("/specialisti/profil", data=dict(form, places=["online"]))                 # online: fără adresă
+    assert r.status_code == 302
+    sid = int(r.location.rsplit("/", 1)[1])
+    r = c.post("/specialisti/profil", data=dict(form, places=["sala", "online"], address="Sala Paul, str. Lungă 5, Iași"))
+    page = c.get(f"/specialist/{sid}").get_data(as_text=True)
+    assert "Sala Paul, str. Lungă 5, Iași" in page and "primești linkul în Inbox" in page
 
 
 def test_zz_demo_accounts_removed_when_demo_off():

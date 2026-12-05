@@ -4,7 +4,13 @@
 <main class="wrap"><div class="panel"><div class="done">
  <div class="ic"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg></div>
  <h2>Programare confirmată</h2>
- <p><b style="color:var(--ink)">{{ when.long }}, ora {{ when.hour }}:00</b><br>{{ b.service }} cu {{ s.name }}, {{ s.city }}. Plătești {{ b.price }} lei direct specialistului. Nu e nevoie să suni sau să scrii.</p>
+ {% if group|length > 1 %}<p>{{ b.service.split(' · ședința')[0] }} cu {{ s.name }}:</p>
+ <ul class="cgrp">{% for x, w in group %}<li><b>{{ w.long }}, ora {{ '%02d' % w.hour }}:00</b></li>{% endfor %}</ul>
+ {% else %}<p><b style="color:var(--ink)">{{ when.long }}, ora {{ when.hour }}:00</b><br>{{ b.service }} cu {{ s.name }}.</p>{% endif %}
+ <p>📍 {{ place }}<br>
+ {% if b.payment == 'card' and b.paid %}✓ Plătit cu cardul: {{ total }} lei (plată simulată)
+ {% elif b.payment == 'card' %}Plata cu cardul: {{ total }} lei, în așteptare · <a href="{{ url_for('pay', bid=b.id) }}">Plătește acum</a>
+ {% else %}Plătești {{ total }} lei numerar, direct specialistului{% endif %}</p>
  <a class="btn" href="{{ url_for('my_bookings') }}">Vezi programările mele</a> <a class="btn gh" href="{{ url_for('home') }}">Înapoi la căutare</a>
 </div></div></main>
 {% endblock %}

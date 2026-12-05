@@ -91,7 +91,7 @@ def sync_shared_state() -> None:
         _seen_version[0] = v
 
 
-PUBLIC = {"login", "register", "static", "terms", "privacy"}               # singurele pagini disponibile fără cont
+PUBLIC = {"login", "register", "static", "terms", "privacy", "welcome"}               # singurele pagini disponibile fără cont
 
 
 @app.before_request
@@ -104,7 +104,9 @@ def protect():
     if request.endpoint not in PUBLIC and not accounts.current_user():
         if request.path.startswith("/api/"):
             return jsonify({"eroare": "autentificare necesară"}), 401
-        nxt = request.full_path.rstrip("?") if request.method == "GET" and request.path != "/" else None
+        if request.path == "/":                          # vizitator nou: ecranul de bun venit
+            return redirect(url_for("welcome"))
+        nxt = request.full_path.rstrip("?") if request.method == "GET" else None
         return redirect(url_for("login", next=nxt))
 
 
@@ -241,47 +243,78 @@ def services(s):
 @app.get("/specialist/<int:sid>")
 def profile(sid):
     s = get_spec(sid)
-    return render_template("profile.html", s=s, nf=store.next_free(s), reviews=store.reviews_for(s.id),
+    return render_template("profile.html", s=s, nf=store.next_free(s), reviews=store.reviews_for(s.id), place_label=data.place_label,
                            bayes=round(ranking.bayesian_rating(s.rate, s.revs), 2), view="cauta")
+
+
+PACKAGE = 2                                           # indexul serviciului „Pachet 4 ședințe” în services()
+PACKAGE_SIZE = 4
+PAYMENTS = {"card": "Card online (plată simulată)", "numerar": "Numerar, direct specialistului la ședință"}
+
+
+def parse_sel(raw: str) -> list:
+    """Orele alese pentru pachet, din URL: „0-10,2-18” → [(0, 10), (2, 18)] (ziua, ora), fără duplicate."""
+    out = []
+    for part in (raw or "").split(","):
+        d, _, h = part.partition("-")
+        if d.isdigit() and h.isdigit() and int(d) < 14 and (int(d), int(h)) not in out:
+            out.append((int(d), int(h)))
+    return out[:PACKAGE_SIZE]
+
+
+def fmt_sel(sel) -> str:
+    return ",".join(f"{d}-{h}" for d, h in sel)
 
 
 @app.route("/specialist/<int:sid>/programare", methods=["GET", "POST"])
 def book(sid):
     s = get_spec(sid)
     svcs = services(s)
-    a = request.args
-    raw_svc = request.form.get("svc") or a.get("svc", "0")      # la trimitere contează alegerea din formular
-    svc = int(raw_svc) if raw_svc.isdigit() and int(raw_svc) < 3 else 0
+    a = request.values
+    raw_svc = a.get("svc", "0")
+    svc = int(raw_svc) if raw_svc.isdigit() and int(raw_svc) < len(svcs) else 0
+    package = svc == PACKAGE
     nf = store.next_free(s)
     day = int(a["zi"]) if a.get("zi", "").isdigit() and int(a["zi"]) < 14 else (nf["i"] if nf else 0)
-    hour = int(a["ora"]) if a.get("ora", "").isdigit() else None
+    hour = int(a["ora"]) if a.get("ora", "").isdigit() and not package else None
+    sel = parse_sel(a.get("sel", "")) if package else []
+    places = s.places or ["sala"]
     error = None
 
     user = accounts.current_user()
     if request.method == "POST":
         if not user:
-            return redirect(url_for("login", next=request.full_path.rstrip("?")))
+            return redirect(url_for("login", next=url_for("book", sid=sid, svc=svc, zi=day)))
         if user["role"] != "user":
             abort(403)
         name = request.form.get("nume", "").strip()[:80] or user["name"]
+        place = request.form.get("loc") if request.form.get("loc") in places else places[0]
+        payment = request.form.get("plata") if request.form.get("plata") in PAYMENTS else None
+        picks = sel if package else ([(day, hour)] if hour is not None else [])
         if not security.BOOKING_LIMIT.allow(owner()):
             error = "Prea multe programări într-un timp scurt. Încearcă din nou peste un minut."
         elif not name:
             error = "Scrie-ți numele, ca specialistul să știe cine vine."
-        elif hour is None:
+        elif package and len(picks) != PACKAGE_SIZE:
+            error = f"Pentru pachet alege {PACKAGE_SIZE} ore diferite (ai ales {len(picks)})."
+        elif not picks:
             error = "Alege o oră."
+        elif not payment:
+            error = "Alege cum plătești."
         else:
-            bid = store.create_booking(owner(), s, day, hour, svcs[svc][0], svcs[svc][1], name)
-            if bid:
-                b = store.get_booking(owner(), bid)
-                w = when(b)
-                inbox.notify(user["id"], "booking", f"Programare confirmată: {s.name}, {w['long']}, ora {hour}:00",
+            price = round(svcs[svc][1] / PACKAGE_SIZE) if package else svcs[svc][1]
+            ids = store.create_bookings(owner(), s, picks, svcs[svc][0], price, name, place, payment)
+            if ids:
+                group = store.booking_group(owner(), ids[0])
+                first = when(group[0])
+                more = f" (+{len(group) - 1} ședințe)" if len(group) > 1 else ""
+                inbox.notify(user["id"], "booking", f"Programare confirmată: {s.name}, {first['long']}, ora {first['hour']}:00{more}",
                              url_for("my_bookings"))
-                inbox.notify_spec(s.id, "booking", f"Programare nouă: {name}, {w['long']}, ora {hour}:00, "
+                inbox.notify_spec(s.id, "booking", f"Programare nouă: {name}, {first['long']}, ora {first['hour']}:00{more}, "
                                                    f"{svcs[svc][0]}", url_for("pro") + "#programari")
-                return redirect(url_for("confirmed", bid=bid))
-            error = "Ora tocmai a fost ocupată. Alege alta."
-            hour = None
+                return redirect(url_for("pay", bid=ids[0]) if payment == "card" else url_for("confirmed", bid=ids[0]))
+            error = "Una dintre ore tocmai a fost ocupată. Alege alta." if package else "Ora tocmai a fost ocupată. Alege alta."
+            hour, sel = None, []
 
     booked = store.booked_slots(s.id)
     days = []
@@ -290,9 +323,23 @@ def book(sid):
         d = store.today() + timedelta(days=i)
         free = sum(1 for x in sl if not x["taken"]) if sl else 0
         days.append({"i": i, "short": "Azi" if i == 0 else DAY_SHORT[store.js_day(d)], "num": d.day,
-                     "mon": MONTHS[d.month - 1], "free": free, "open": sl is not None})
+                     "mon": MONTHS[d.month - 1], "free": free, "open": sl is not None,
+                     "picked": sum(1 for x, _ in sel if x == i)})
     d = store.today() + timedelta(days=day)
-    return render_template("book.html", s=s, svcs=svcs, svc=svc, day=day, hour=hour, days=days,
+
+    def toggle(h):                                   # linkul care adaugă / scoate ora h din pachet
+        pick = (day, h)
+        new = [x for x in sel if x != pick] if pick in sel else sel + [pick]
+        return url_for("book", sid=s.id, svc=svc, zi=day, sel=fmt_sel(new))
+
+    def label(pick):
+        dd = store.today() + timedelta(days=pick[0])
+        return f"{DAY_SHORT[store.js_day(dd)]} {dd.day} {MONTHS[dd.month - 1]}, {pick[1]:02d}:00"
+
+    ready = len(sel) == PACKAGE_SIZE if package else hour is not None
+    return render_template("book.html", s=s, svcs=svcs, svc=svc, day=day, hour=hour, days=days, package=package,
+                           sel=sorted(sel), sel_raw=fmt_sel(sel), size=PACKAGE_SIZE, toggle=toggle, label=label,
+                           ready=ready, places=places, place_label=data.place_label, PAYMENTS=PAYMENTS,
                            slots=store.slots(s, day, booked) or [], error=error, view="cauta", user=user,
                            day_label=f"{DAY_LONG[store.js_day(d)]}, {d.day} {MONTHS[d.month - 1]}")
 
@@ -306,10 +353,30 @@ def when(b):
 @app.get("/confirmare/<int:bid>")
 @role_required("user")
 def confirmed(bid):
-    b = store.get_booking(owner(), bid)
-    if not b:
+    group = store.booking_group(owner(), bid)
+    if not group:
         abort(404)
-    return render_template("confirmed.html", b=b, s=BY_ID[b["sid"]], when=when(b), view="programari")
+    b = group[0]
+    return render_template("confirmed.html", b=b, group=[(x, when(x)) for x in group], s=BY_ID[b["sid"]], when=when(b),
+                           total=sum(x["price"] for x in group), place=data.place_label(BY_ID[b["sid"]], b["place"] or "sala"),
+                           PAYMENTS=PAYMENTS, view="programari")
+
+
+@app.route("/plata/<int:bid>", methods=["GET", "POST"])
+@role_required("user")
+def pay(bid):
+    """Plată SIMULATĂ, pentru prezentare: nu cere date de card și nu procesează bani."""
+    group = store.booking_group(owner(), bid)
+    if not group or group[0]["payment"] != "card":
+        abort(404)
+    if request.method == "POST":
+        store.pay(owner(), bid)
+        return redirect(url_for("confirmed", bid=bid))
+    if all(x["paid"] for x in group):
+        return redirect(url_for("confirmed", bid=bid))
+    b = group[0]
+    return render_template("pay.html", b=b, s=BY_ID[b["sid"]], group=[(x, when(x)) for x in group],
+                           total=sum(x["price"] for x in group), view="programari")
 
 
 @app.get("/programari")
@@ -318,7 +385,8 @@ def my_bookings():
     items = [(b, BY_ID[b["sid"]], when(b), store.started(b)) for b in store.my_bookings(owner())]
     items.sort(key=lambda x: (x[3], (x[0]["day"], x[0]["hour"])))       # întâi cele viitoare, apoi istoricul
     return render_template("bookings.html", items=items, view="programari", msg=request.args.get("msg"),
-                           err=request.args.get("err"), reviewed=store.my_reviews(owner()), STATUS=store.STATUS)
+                           err=request.args.get("err"), reviewed=store.my_reviews(owner()), STATUS=store.STATUS,
+                           place_label=data.place_label)
 
 
 @app.post("/programari/<int:bid>/anuleaza")
@@ -332,7 +400,8 @@ def cancel(bid):
         w = when(b)
         inbox.notify_spec(b["sid"], "cancel", f"{b['name']} a anulat programarea din {w['long']}, ora {b['hour']}:00",
                           url_for("pro") + "#programari")
-    return redirect(url_for("my_bookings", msg="Programarea a fost anulată. Ora a redevenit liberă."))
+    refund = " Suma plătită cu cardul se returnează (simulat)." if b and b["paid"] else ""
+    return redirect(url_for("my_bookings", msg="Programarea a fost anulată. Ora a redevenit liberă." + refund))
 
 
 @app.post("/programari/<int:bid>/recenzie")
@@ -401,6 +470,7 @@ def parse_pro(form) -> tuple[dict, list]:
         "places": [x for x in form.getlist("places") if x in PLACES],
         "formats": [x for x in form.getlist("formats") if x in FORMATS] or ["individual"],
         "about": form.get("about", "").strip()[:600],
+        "address": " ".join(form.get("address", "").split())[:160],
     }
     if not p["price"]:
         errors.append("Prețul unei ședințe trebuie să fie între 30 și 1000 lei.")
@@ -409,6 +479,8 @@ def parse_pro(form) -> tuple[dict, list]:
             errors.append(f"Bifează cel puțin un {label}.")
     if not p["style"]:
         errors.append("Alege stilul tău de lucru.")
+    if any(x in data.PHYSICAL for x in p["places"]) and len(p["address"]) < 6:
+        errors.append("Scrie adresa locației (sala, cabinetul sau parcul), ca atleții să știe unde vin.")
     return p, errors
 
 
@@ -616,6 +688,13 @@ def delete_account():
                          url_for("home"))
     accounts.logout()
     return redirect(url_for("login", msg="Contul tău și toate datele lui au fost șterse."))
+
+
+@app.get("/bun-venit")
+def welcome():
+    if accounts.current_user():
+        return redirect(url_for("home"))
+    return render_template("welcome.html")
 
 
 @app.get("/termeni")

@@ -34,7 +34,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
 | `accounts.py` | Conturi cu trei roluri (Atlet, Specialist, Admin), parole scrypt, acces pe roluri, conturi demo |
 | `inbox.py` | Mesaje Atlet ↔ Specialist și notificări cu livrare amânată în afara programului |
-| `tests/test_app.py` | 36 de teste |
+| `tests/test_app.py` | 38 de teste |
 | `vercel.json` | Serverele Vercel rulează în Frankfurt, lângă baza de date |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
@@ -44,7 +44,9 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Înregistrarea specialiștilor** (în „Sunt specialist”): obiective, niveluri, vârste, stil, locuri, format; profilul apare imediat în căutare și în test.
 - **Căutare** cu filtre (sport, obiectiv, tip de specialist, oraș, buget, verificați, ordine).
 - **Profil** cu diplome, cursuri, premii (cu statusul verificării) și recenzii.
-- **Programare**: serviciu → zi → oră liberă → nume. Aceeași oră nu poate fi rezervată de două ori (index unic în baza de date).
+- **Programare**: serviciu → zi → oră liberă → unde (sală cu adresă, aer liber, domiciliu, online) → plata (card simulat sau numerar) → nume. **Pachetul de 4 ședințe** se rezervă în 4 zile sau ore diferite, toate deodată (totul sau nimic). Aceeași oră nu poate fi rezervată de două ori (index unic în baza de date).
+- **Plata cu cardul e simulată**: nu se cer date de card și nu se iau bani.
+- **Ecran de bun venit** pentru vizitatorii fără cont; fundal bleu (#B8D9F5), accent navy (#10294C) la antrenori și gri-albastru (#718096) la terapeuți.
 - **Conturi** cu trei roluri și un singur login; **Inbox** cu specialiștii și **notificări** (clopoțelul din meniu).
 - **Programările mele**, cu anulare (necesită cont de atlet).
 - **Statusul ședinței**: după ora ședinței, specialistul o marchează „Ținută” sau „Nu s-a prezentat”; doar după o ședință ținută atletul poate lăsa o recenzie (1–5 stele), care schimbă nota din căutare.

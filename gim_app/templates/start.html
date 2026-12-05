@@ -6,14 +6,14 @@
  <p class="lead">Alege serviciul. Apoi completezi un scurt Survey și îți arătăm specialiștii care ți se potrivesc, cu motivul pentru fiecare.</p>
  <div class="pick">
   <a class="pk tr" href="{{ url_for('quiz', sec='tr') }}">
-   <svg viewBox="0 0 52 52" width="64" height="64"><circle cx="26" cy="26" r="24" fill="#e8400f"/><circle cx="26" cy="26" r="13" fill="#fff"/><path d="M26 17l5 3.6-1.9 6h-6.2l-1.9-6z" fill="#121417"/><path d="M26 13v4M39 26h-4M13 26h4M33 36l-3-3M19 36l3-3" stroke="#121417" stroke-width="2"/></svg>
+   <svg viewBox="0 0 52 52" width="64" height="64"><circle cx="26" cy="26" r="24" fill="#B8D9F5"/><circle cx="26" cy="26" r="13" fill="#fff"/><path d="M26 17l5 3.6-1.9 6h-6.2l-1.9-6z" fill="#121417"/><path d="M26 13v4M39 26h-4M13 26h4M33 36l-3-3M19 36l3-3" stroke="#121417" stroke-width="2"/></svg>
    <b>Antrenor personal</b>
    <span>Vrei să începi un sport, să slăbești, să progresezi sau să te pregătești pentru competiții.</span>
    <small>{{ counts.tr[0] }} antrenori · {{ counts.tr[1] }} sporturi: fotbal, tenis, înot, fitness, MMA…</small>
    <em>Începe Survey-ul →</em>
   </a>
   <a class="pk te" href="{{ url_for('quiz', sec='te') }}">
-   <svg viewBox="0 0 52 52" width="64" height="64"><circle cx="26" cy="26" r="24" fill="#00826f"/><path d="M26 38s-12-7-12-15a6.5 6.5 0 0 1 12-3.4A6.5 6.5 0 0 1 38 23c0 8-12 15-12 15z" fill="#fff"/><path d="M20 25h4l2-4 3 7 2-3h3" fill="none" stroke="#00826f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <svg viewBox="0 0 52 52" width="64" height="64"><circle cx="26" cy="26" r="24" fill="#718096"/><path d="M26 38s-12-7-12-15a6.5 6.5 0 0 1 12-3.4A6.5 6.5 0 0 1 38 23c0 8-12 15-12 15z" fill="#fff"/><path d="M20 25h4l2-4 3 7 2-3h3" fill="none" stroke="#00826f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
    <b>Terapie pentru sportivi</b>
    <span>Ai o durere, te recuperezi după o accidentare sau vrei sprijin pentru corp și minte.</span>
    <small>{{ counts.te[0] }} terapeuți · {{ counts.te[1] }} domenii: kinetoterapie, masaj sportiv, psihologie…</small>
