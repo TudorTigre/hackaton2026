@@ -10,6 +10,7 @@
    <div><b>Specialist</b><span>Profil, program, programări primite, mesaje</span></div>
    <div><b>Admin</b><span>Verificarea documentelor, conturi, statistici</span></div>
   </div>
+  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
   {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
   <form method="post" action="{{ url_for('login') }}" class="authf">{{ csrf_field() }}
    {% if nxt %}<input type="hidden" name="next" value="{{ nxt }}">{% endif %}

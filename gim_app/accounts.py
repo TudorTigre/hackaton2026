@@ -28,6 +28,8 @@ def init_accounts() -> None:
         );
         CREATE INDEX IF NOT EXISTS users_spec ON users(spec_id);
         """)
+        # consimțământul dat la înregistrare (GDPR): când a acceptat termenii și prelucrarea datelor de sănătate
+        store.ensure_columns(con, [("users", "terms_at", "TEXT"), ("users", "health_at", "TEXT")])
 
 
 def normalize_email(email: str) -> str:
@@ -45,6 +47,34 @@ def create_user(email, password, role, name) -> int | None:
                  store.now().isoformat())).fetchone()[0]
     except store.IntegrityError:
         return None                                    # email deja folosit
+
+
+def record_consent(uid, health: bool) -> None:
+    t = store.now().isoformat()
+    with store.db() as con:
+        con.execute("UPDATE users SET terms_at=?, health_at=? WHERE id=?", (t, t if health else None, uid))
+
+
+def delete_account(user) -> list:
+    """Șterge contul și toate datele lui, într-o singură tranzacție (dreptul de ștergere, art. 17 GDPR).
+    Pentru un specialist: și profilul public, programările la el, conversațiile și recenziile primite.
+    Întoarce atleții ale căror programări viitoare au fost anulate, ca să fie anunțați."""
+    uid, me, spec = user["id"], f"u{user['id']}", user.get("spec_id") or -1
+    today = store.today().isoformat()
+    with store.db() as con:
+        affected = [dict(r) for r in con.execute(
+            "SELECT owner, day, hour FROM bookings WHERE sid=? AND day>=? AND status='programata'", (spec, today))]
+        con.execute("DELETE FROM messages WHERE conv_id IN (SELECT id FROM conversations WHERE user_id=? OR spec_id=?)",
+                    (uid, spec))
+        con.execute("DELETE FROM conversations WHERE user_id=? OR spec_id=?", (uid, spec))
+        con.execute("DELETE FROM reviews WHERE owner=? OR sid=?", (me, spec))
+        con.execute("DELETE FROM bookings WHERE owner=? OR sid=?", (me, spec))
+        con.execute("DELETE FROM notifications WHERE user_id=?", (uid,))
+        for table in ("documents", "schedules", "chats", "pros"):
+            con.execute(f"DELETE FROM {table} WHERE owner=?", (me,))
+        con.execute("DELETE FROM users WHERE id=?", (uid,))
+        store._changed(con)
+    return affected
 
 
 def authenticate(email, password):

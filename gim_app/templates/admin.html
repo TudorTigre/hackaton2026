@@ -26,6 +26,17 @@
    {% else %}<tr><td colspan="5" style="color:var(--mu)">Niciun document încărcat încă.</td></tr>{% endfor %}
   </table></div>
  </div>
+ <div class="box" id="test" style="margin-bottom:16px">
+  <h2>Ședință de test pentru prezentare</h2>
+  <p>Creează o ședință de ieri, încă nemarcată, între un atlet și un specialist cu cont. Astfel poți arăta pe loc fluxul complet: specialistul o marchează „Ținută”, iar atletul lasă o recenzie.</p>
+  {% if test_specs %}
+  <form method="post" action="{{ url_for('admin_test_booking') }}" class="tform">{{ csrf_field() }}
+   <input class="inp" name="atlet" type="email" placeholder="Emailul atletului" required>
+   <select name="specialist" required>{% for s in test_specs %}<option value="{{ s.id }}">{{ s.name }} · {{ s.role }}</option>{% endfor %}</select>
+   <button class="btn" type="submit">Creează ședința de test</button>
+  </form>
+  {% else %}<p class="hint">Mai întâi e nevoie de un specialist cu cont și profil completat.</p>{% endif %}
+ </div>
  <div class="box" id="utilizatori">
   <h2>Conturi</h2><p>Un cont suspendat nu mai poate intra; sesiunile lui active se închid.</p>
   <div class="scroll"><table class="tt">

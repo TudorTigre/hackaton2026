@@ -291,6 +291,13 @@ def search(sec="tr", dom="", needs=(), role="", city="", max_price=350, verified
     return res, sort
 
 
+def remove_registered(sid: int) -> None:
+    """Scoate din memorie un specialist al cărui cont a fost șters."""
+    s = BY_ID.pop(sid, None)
+    if s in SPECIALISTS:
+        SPECIALISTS.remove(s)
+
+
 def upsert_registered(row: dict) -> "Specialist":
     """Adaugă sau actualizează un specialist înregistrat prin formular (date din SQLite)."""
     sid = 100000 + row["id"]

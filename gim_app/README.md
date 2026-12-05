@@ -34,7 +34,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
 | `accounts.py` | Conturi cu trei roluri (Atlet, Specialist, Admin), parole scrypt, acces pe roluri, conturi demo |
 | `inbox.py` | Mesaje Atlet ↔ Specialist și notificări cu livrare amânată în afara programului |
-| `tests/test_app.py` | 27 de teste |
+| `tests/test_app.py` | 32 de teste |
 | `vercel.json` | Serverele Vercel rulează în Frankfurt, lângă baza de date |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
@@ -47,6 +47,9 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Programare**: serviciu → zi → oră liberă → nume. Aceeași oră nu poate fi rezervată de două ori (index unic în baza de date).
 - **Conturi** cu trei roluri și un singur login; **Inbox** cu specialiștii și **notificări** (clopoțelul din meniu).
 - **Programările mele**, cu anulare (necesită cont de atlet).
+- **Statusul ședinței**: după ora ședinței, specialistul o marchează „Ținută” sau „Nu s-a prezentat”; doar după o ședință ținută atletul poate lăsa o recenzie (1–5 stele), care schimbă nota din căutare.
+- **Ședință de test** (panoul de admin): creează o ședință de ieri între un atlet și un specialist, ca fluxul ținută → recenzie să poată fi arătat pe loc la prezentare.
+- **GDPR minim**: pagini de Termeni și Confidențialitate, bife la înregistrare (16+, termeni, acord pentru datele de sănătate la atleți, cu data salvată), butonul „Șterge-mi contul și datele” (cu parola).
 - **Panoul specialistului**: încărcare documente (se salvează doar numele), program săptămânal salvat, numărul de sloturi calculat.
 - **Asistentul GIM**: înțelege text liber (Naive Bayes), tolerează greșeli de scriere, caută pe o rază de 35 km; dacă nu găsește nimic în zonă, spune doar că nu există.
 - **Pagina `/tehnic`**: cifrele live ale algoritmilor (acuratețe, timp de căutare, cache), pentru prezentare.

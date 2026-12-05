@@ -141,17 +141,20 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
         INSERT INTO meta(k, v) VALUES ('version', 0) ON CONFLICT(k) DO NOTHING;
         """)
-        # migrare pentru baze create de versiuni mai vechi (inclusiv baza Supabase deja online)
-        added = [("documents", "sha256", "TEXT"), ("documents", "kind", "TEXT"),
-                 ("bookings", "status", "TEXT NOT NULL DEFAULT 'programata'")]
-        if isinstance(con, sqlite3.Connection):
-            for table, col, typ in added:
-                if col not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
-                    con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
-        else:
-            for table, col, typ in added:
-                con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {typ}")
+        ensure_columns(con, [("documents", "sha256", "TEXT"), ("documents", "kind", "TEXT"),
+                             ("bookings", "status", "TEXT NOT NULL DEFAULT 'programata'")])
         con.execute("CREATE INDEX IF NOT EXISTS doc_hash ON documents(sha256)")
+
+
+def ensure_columns(con, columns) -> None:
+    """Migrare pentru baze create de versiuni mai vechi (inclusiv baza Supabase deja online):
+    adaugă coloanele care lipsesc, fără să atingă datele."""
+    for table, col, typ in columns:
+        if isinstance(con, sqlite3.Connection):
+            if col not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+        else:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {typ}")
 
 
 # ---------- versiunea datelor comune ----------
@@ -295,6 +298,22 @@ def set_booking_status(sid, bid, status) -> dict | None:
     with db() as con:
         con.execute("UPDATE bookings SET status=? WHERE id=? AND status='programata'", (status, bid))
     return dict(b, status=status)
+
+
+def create_test_booking(owner, s: Specialist, name) -> str | None:
+    """Pentru prezentări: o ședință de ieri, încă nemarcată, ca fluxul ținută → recenzie să poată fi arătat pe loc.
+    Doar adminul o poate crea. Întoarce data și ora, sau None dacă nu e niciun loc liber."""
+    booked = booked_slots(s.id)
+    for back in range(1, 8):
+        d = (today() - timedelta(days=back)).isoformat()
+        for h in range(s.start, s.end):
+            if (d, h) not in booked:
+                with db() as con:
+                    con.execute("INSERT INTO bookings(owner,sid,day,hour,service,price,name,created) VALUES(?,?,?,?,?,?,?,?)",
+                                (owner, s.id, d, h, "Ședință de test", s.price, name, now().isoformat()))
+                    _changed(con)
+                return f"{d}, ora {h}:00"
+    return None
 
 
 def add_review(owner, bid, stars, text) -> str | None:
