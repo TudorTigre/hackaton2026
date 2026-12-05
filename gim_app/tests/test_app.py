@@ -852,3 +852,16 @@ def test_age_group_optional():
     login(c, "atlet@gim.ro")
     page = c.get("/survey?sec=tr").get_data(as_text=True)
     assert 'name="who" value="" checked' in page and "Nu contează" in page
+
+
+def test_bots_on_site():
+    """Pe site: câte 2 profiluri demonstrative pe fiecare tip de specialist, marcate ca atare."""
+    bots = data._bots()
+    roles = {(s.dom, s.role) for s in data._build()}
+    assert len(bots) <= 2 * len(roles) and {(s.dom, s.role) for s in bots} == roles and all(s.demo for s in bots)
+    assert len({(s.dom, s.role, s.city) for s in bots}) == len(bots)              # orașe diferite pe același tip
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    s = next(x for x in SPECIALISTS if x.demo)
+    assert "Profil demonstrativ" in c.get(f"/specialist/{s.id}").get_data(as_text=True)
+    assert "Profil demonstrativ" in c.get(f"/?q={s.dom}").get_data(as_text=True)

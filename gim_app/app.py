@@ -160,7 +160,7 @@ def globals_for_templates():
     user = accounts.current_user()
     return {"me_user": user, "ROLES": accounts.ROLES, "badges": inbox.unread(user) if user else {},
             "NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
-            "csrf_field": security.csrf_field, "CSS_VERSION": CSS_VERSION, "av": av, "avatar_url": avatar_url, "initials": initials, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
+            "csrf_field": security.csrf_field, "CSS_VERSION": CSS_VERSION, "av": av, "avatar_url": avatar_url, "initials": initials, "DEMO_PROFILES": any(s.demo for s in SPECIALISTS), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
             "TIMES": TIMES, "FORMATS": FORMATS, "PRIORITIES": matching.PRIORITIES, "CRITERIA": matching.CRITERIA,
             "ALL_CITIES": sorted(geo.CITY_COORDS), "today_iso": store.today().isoformat()}
 

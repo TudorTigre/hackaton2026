@@ -286,12 +286,28 @@ def _match_profile(s, n) -> None:
 
 
 def demo_profiles_enabled() -> bool:
-    """Profilurile fictive (540 de specialiști, cu diplome și recenzii inventate) apar doar pe calculator,
-    pentru prezentări: GIM_DEMO=1. Pe site (Vercel) apar doar specialiștii reali, cu cont."""
+    """Toți cei 540 de specialiști fictivi: doar pe calculator, pentru prezentări (GIM_DEMO=1)."""
     return os.environ.get("GIM_DEMO") == "1" and not os.environ.get("VERCEL")
 
 
-SPECIALISTS = _build() if demo_profiles_enabled() else []
+def bots_enabled() -> bool:
+    """Pe site (Vercel) apare o selecție mică de profiluri demonstrative („boți”), marcate ca atare.
+    Se opresc cu GIM_BOTS=0 în Environment Variables."""
+    return os.environ.get("GIM_BOTS", "1") != "0"
+
+
+def _bots(per_role: int = 2) -> list:
+    """Câte `per_role` profiluri demo pentru fiecare tip de specialist, în orașe diferite (deterministic)."""
+    out, seen = [], {}
+    for s in _build():
+        cities = seen.setdefault((s.dom, s.role), set())
+        if len(cities) < per_role and s.city not in cities:
+            cities.add(s.city)
+            out.append(s)
+    return out
+
+
+SPECIALISTS = _build() if demo_profiles_enabled() else _bots() if bots_enabled() else []
 BY_ID = {s.id: s for s in SPECIALISTS}
 PICS: dict = {}                     # spec_id → (user_id, versiunea pozei); completat din baza de date
 

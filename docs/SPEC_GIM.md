@@ -202,6 +202,7 @@ Postgres on Supabase (Frankfurt) online; SQLite file locally. Tables are created
 | 7 | One-sentence Survey with Gemini (assistant tab removed) | [BUILT] |
 | 8 | Post-session evaluation and "Progresul meu" | [BUILT] |
 | 9 | Live technical page `/tehnic`; "Pentru cine" optional | [BUILT] |
+| 10 | 180 labelled demo profiles ("Profil demonstrativ") on the live site, so search and the Survey have results; off with `GIM_BOTS=0` | [DEMO] |
 
 ---
 
