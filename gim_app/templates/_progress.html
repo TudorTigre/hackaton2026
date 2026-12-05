@@ -1,0 +1,13 @@
+{# Tabelul de progres: un rând pe categorie, o bulină pe ședință (↑ progres, → stabil, ↓ de lucrat). #}
+{% macro progress_table(prog, EVAL_STATUS) %}
+<div class="scroll"><table class="prog">
+ <tr><th></th>{% for c in prog.cols %}<th>{{ c.num }} {{ c.mon }}</th>{% endfor %}<th></th></tr>
+ {% for r in prog.rows %}
+ <tr><th>{{ r.label }}</th>
+  {% for m in r.marks %}<td>{% if m %}<span class="pd p-{{ m }}" title="{{ EVAL_STATUS[m][1] }}">{{ EVAL_STATUS[m][0] }}</span>{% else %}<span class="pd p-none">·</span>{% endif %}</td>{% endfor %}
+  <td class="tr">{{ r.trend }}</td></tr>
+ {% endfor %}
+</table></div>
+<p class="plg">{% for k, v in EVAL_STATUS.items() %}<span><span class="pd p-{{ k }}">{{ v[0] }}</span> {{ v[1] }}</span>{% endfor %}</p>
+{% if prog.notes %}<div class="pnotes">{% for w, n in prog.notes %}<p><b>{{ w.num }} {{ w.mon }}:</b> {{ n }}</p>{% endfor %}</div>{% endif %}
+{% endmacro %}

@@ -131,6 +131,11 @@ def init_db() -> None:
         );
 
         CREATE TABLE IF NOT EXISTS doc_files (doc_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS evaluations (
+            booking_id INTEGER PRIMARY KEY, owner TEXT NOT NULL, sid INTEGER NOT NULL, day TEXT NOT NULL,
+            hour INTEGER NOT NULL, data TEXT NOT NULL, note TEXT, created TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS evaluations_owner ON evaluations(owner, sid);
         CREATE TABLE IF NOT EXISTS schedules (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS chats (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS pros (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT UNIQUE NOT NULL,
@@ -564,12 +569,64 @@ def set_document_status(doc_id, status):
 
 
 def bookings_for_spec(sid, from_day=None):
-    """Programările viitoare, plus cele trecute pe care specialistul încă nu le-a marcat."""
+    """Programările viitoare, cele trecute pe care specialistul încă nu le-a marcat și ședințele ținute
+    din ultimele 30 de zile încă neevaluate. `evaluated` spune dacă ședința are deja evaluare."""
     from_day = from_day or today().isoformat()
+    recent = (today() - timedelta(days=30)).isoformat()
     with db() as con:
         return [dict(r) for r in con.execute(
-            "SELECT * FROM bookings WHERE sid=? AND (day>=? OR status='programata') ORDER BY day, hour",
-            (sid, from_day))]
+            "SELECT b.*, e.booking_id IS NOT NULL AS evaluated FROM bookings b "
+            "LEFT JOIN evaluations e ON e.booking_id = b.id WHERE b.sid=? AND "
+            "(b.day>=? OR b.status='programata' OR (b.status='tinuta' AND b.day>=? AND e.booking_id IS NULL)) "
+            "ORDER BY b.day, b.hour", (sid, from_day, recent))]
+
+
+# ---------- evaluarea după ședință ----------
+
+def save_evaluation(sid, bid, statuses: dict, note: str) -> dict | None:
+    """Specialistul evaluează o ședință ținută a lui. Se poate corecta (ultima variantă rămâne)."""
+    b = get_booking_for_spec(sid, bid)
+    if not b or b["status"] != "tinuta":
+        return None
+    with db() as con:
+        con.execute("DELETE FROM evaluations WHERE booking_id=?", (bid,))
+        con.execute("INSERT INTO evaluations(booking_id,owner,sid,day,hour,data,note,created) VALUES(?,?,?,?,?,?,?,?)",
+                    (bid, b["owner"], sid, b["day"], b["hour"], json.dumps(statuses), note[:300] or None, now().isoformat()))
+    return b
+
+
+def get_evaluation(bid):
+    with db() as con:
+        r = con.execute("SELECT * FROM evaluations WHERE booking_id=?", (bid,)).fetchone()
+    return dict(r, data=json.loads(r["data"])) if r else None
+
+
+def evaluations(owner, sid=None) -> list:
+    """Evaluările unui atlet, în ordinea ședințelor (de la cea mai veche); opțional doar la un specialist."""
+    sql = "SELECT * FROM evaluations WHERE owner=?" + (" AND sid=?" if sid is not None else "") + " ORDER BY day, hour"
+    with db() as con:
+        rows = con.execute(sql, (owner, sid) if sid is not None else (owner,)).fetchall()
+    return [dict(r, data=json.loads(r["data"])) for r in rows]
+
+
+def add_test_history(owner, s: Specialist, name, plan: list) -> int:
+    """Pentru prezentări: ședințe trecute, ținute și deja evaluate (una pe săptămână), ca progresul să aibă ce arăta.
+    `plan` = o listă de evaluări {categorie: status}, de la cea mai veche la cea mai nouă."""
+    booked, made = booked_slots(s.id), 0
+    for i, statuses in enumerate(plan):
+        d = (today() - timedelta(days=7 * (len(plan) - i) + 1)).isoformat()
+        h = next((h for h in range(s.start, s.end) if (d, h) not in booked), None)
+        if h is None:
+            continue
+        with db() as con:
+            bid = con.execute("INSERT INTO bookings(owner,sid,day,hour,service,price,name,created,status) "
+                              "VALUES(?,?,?,?,?,?,?,?,'tinuta') RETURNING id",
+                              (owner, s.id, d, h, "Ședință de test", s.price, name, now().isoformat())).fetchone()[0]
+            con.execute("INSERT INTO evaluations(booking_id,owner,sid,day,hour,data,note,created) VALUES(?,?,?,?,?,?,?,?)",
+                        (bid, owner, s.id, d, h, json.dumps(statuses), None, now().isoformat()))
+            _changed(con)
+        made += 1
+    return made
 
 
 def stats():

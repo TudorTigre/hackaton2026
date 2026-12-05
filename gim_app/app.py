@@ -598,7 +598,69 @@ def mark_booking(bid):
         text = (f"Ședința cu {me['name']} a fost confirmată. Lasă o recenzie, ajuți alți sportivi să aleagă."
                 if status == "tinuta" else f"{me['name']} a marcat ședința din {when(b)['long']} ca neprezentare.")
         inbox.notify(user_id, "booking", text, url_for("my_bookings") + f"#p{bid}")
+    if status == "tinuta":                               # pasul următor: evaluarea rapidă a ședinței
+        return redirect(url_for("evaluate", bid=bid))
     return redirect(url_for("pro", msg=f"Ședința lui {b['name']} a fost marcată: {store.STATUS[status]}.") + "#programari")
+
+
+def progress_rows(evals: list, cats: dict, last: int = 8) -> dict:
+    """Tabelul de progres: o coloană pe ședință (ultimele `last`), un rând pe categorie, plus un rezumat."""
+    evals = evals[-last:]
+    rows = []
+    for key, label in cats.items():
+        marks = [e["data"].get(key) for e in evals]
+        ups = sum(1 for m in marks if m == "up")
+        latest = next((m for m in reversed(marks) if m), None)
+        if ups and ups * 2 >= len([m for m in marks if m]):
+            trend = f"↑ {ups} din {len([m for m in marks if m])} în progres"
+        else:
+            trend = {"up": "↑ în progres", "same": "→ stabil", "down": "↓ de lucrat"}.get(latest, "")
+        rows.append({"label": label, "marks": marks, "trend": trend})
+    return {"cols": [when(e) for e in evals], "rows": rows,
+            "notes": [(when(e), e["note"]) for e in reversed(evals) if e["note"]]}
+
+
+@app.route("/specialisti/programari/<int:bid>/evaluare", methods=["GET", "POST"])
+@role_required("specialist")
+def evaluate(bid):
+    """Evaluarea rapidă după ședință: un status (↑ → ↓) pe fiecare din cele 4 categorii, plus un rând opțional."""
+    me = store.get_pro(owner())
+    sid = 100000 + me["id"] if me else None
+    b = store.get_booking_for_spec(sid, bid) if sid else None
+    if not b or b["status"] != "tinuta":
+        abort(404)
+    s = BY_ID[sid]
+    cats = data.EVAL_CATS[s.sec]
+    prev = store.get_evaluation(bid)
+    error = None
+    if request.method == "POST":
+        statuses = {k: request.form.get(k) for k in cats}
+        if not all(v in data.EVAL_STATUS for v in statuses.values()):
+            error = "Alege un status pentru fiecare categorie."
+            prev = {"data": {k: v for k, v in statuses.items() if v in data.EVAL_STATUS}, "note": request.form.get("nota", "")}
+        else:
+            store.save_evaluation(sid, bid, statuses, " ".join(request.form.get("nota", "").split()))
+            if b["owner"].startswith("u"):
+                inbox.notify(int(b["owner"][1:]), "verify", f"{me['name']} a evaluat ședința din {when(b)['long']}. Vezi-ți progresul.",
+                             url_for("progress") + f"#s{sid}")
+            return redirect(url_for("pro", msg=f"Evaluarea ședinței lui {b['name']} a fost salvată.") + "#programari")
+    history = [e for e in store.evaluations(b["owner"], sid) if e["booking_id"] != bid]
+    return render_template("evaluate.html", b=b, w=when(b), s=s, cats=cats, prev=prev, error=error,
+                           EVAL_STATUS=data.EVAL_STATUS, prog=progress_rows(history, cats) if history else None,
+                           view="specialisti"), (400 if error else 200)
+
+
+@app.get("/progres")
+@role_required("user")
+def progress():
+    """Progresul atletului: câte un tabel pentru fiecare specialist care l-a evaluat."""
+    evals = store.evaluations(owner())
+    groups = []
+    for sid in dict.fromkeys(e["sid"] for e in evals):       # în ordinea primei ședințe
+        s = BY_ID.get(sid)
+        if s:
+            groups.append((s, progress_rows([e for e in evals if e["sid"] == sid], data.EVAL_CATS[s.sec])))
+    return render_template("progress.html", groups=groups, EVAL_STATUS=data.EVAL_STATUS, view="programari")
 
 
 @app.post("/specialisti/documente")
@@ -947,9 +1009,17 @@ def admin_test_booking():
     spec = BY_ID.get(int(request.form["specialist"])) if request.form.get("specialist", "").isdigit() else None
     if not athlete or not spec or spec.demo:
         return redirect(url_for("admin", msg="Alege un atlet cu cont (după email) și un specialist cu cont.") + "#test")
+    made = 0
+    if request.form.get("istoric"):                      # 4 ședințe trecute, deja evaluate: progresul are ce arăta
+        a, b_, c, d = data.EVAL_CATS[spec.sec]
+        plan = [{a: "down", b_: "same", c: "down", d: "same"}, {a: "same", b_: "same", c: "up", d: "up"},
+                {a: "up", b_: "same", c: "up", d: "up"}, {a: "up", b_: "up", c: "same", d: "up"}]
+        made = store.add_test_history(f"u{athlete['id']}", spec, athlete["name"], plan)
     when_ = store.create_test_booking(f"u{athlete['id']}", spec, athlete["name"])
     msg = (f"Ședință de test creată: {athlete['name']} la {spec.name}, {when_}. "
            "Specialistul o poate marca acum „Ținută” din panoul lui.") if when_ else "Nu am găsit niciun loc liber în ultima săptămână."
+    if made:
+        msg += f" Plus {made} ședințe trecute deja evaluate (vezi „Progresul meu” la atlet)."
     return redirect(url_for("admin", msg=msg) + "#test")
 
 

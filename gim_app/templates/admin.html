@@ -33,6 +33,7 @@
   <form method="post" action="{{ url_for('admin_test_booking') }}" class="tform">{{ csrf_field() }}
    <input class="inp" name="atlet" type="email" placeholder="Emailul atletului" required>
    <select name="specialist" required>{% for s in test_specs %}<option value="{{ s.id }}">{{ s.name }} · {{ s.role }}</option>{% endfor %}</select>
+   <label class="tg"><input type="checkbox" name="istoric" value="1" checked> și 4 ședințe trecute deja evaluate (pentru tabelul de progres)</label>
    <button class="btn" type="submit">Creează ședința de test</button>
   </form>
   {% else %}<p class="hint">Mai întâi e nevoie de un specialist cu cont și profil completat.</p>{% endif %}
