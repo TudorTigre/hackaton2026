@@ -39,7 +39,7 @@ class BM25Index:
             for term, tf in Counter(toks).items():
                 self.postings[term][s.id] = tf
         self.n = len(self.length)
-        self.avgdl = sum(self.length.values()) / self.n
+        self.avgdl = sum(self.length.values()) / self.n if self.n else 1.0
         self.idf = {t: math.log((self.n - len(p) + .5) / (len(p) + .5) + 1) for t, p in self.postings.items()}
         # Grupăm vocabularul după lungime: la corectarea unei greșeli comparăm doar cuvinte de lungime apropiată.
         self.by_len = defaultdict(list)

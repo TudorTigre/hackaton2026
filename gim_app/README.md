@@ -34,7 +34,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
 | `accounts.py` | Conturi cu trei roluri (Atlet, Specialist, Admin), parole scrypt, acces pe roluri, conturi demo |
 | `inbox.py` | Mesaje Atlet ↔ Specialist și notificări cu livrare amânată în afara programului |
-| `tests/test_app.py` | 32 de teste |
+| `tests/test_app.py` | 36 de teste |
 | `vercel.json` | Serverele Vercel rulează în Frankfurt, lângă baza de date |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
@@ -56,7 +56,7 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 
 ## Conturi demo (doar pe calculator)
 
-Sunt **oprite implicit** și nu pornesc niciodată pe Vercel: pe un site public, conturi cu parolă cunoscută ar fi o breșă.
+Conturile demo și cei 540 de specialiști fictivi (cu diplome și recenzii inventate) sunt **opriți implicit** și nu pornesc niciodată pe Vercel: pe site apar doar oameni reali. Dacă în baza de date au rămas conturi demo, aplicația le șterge la pornire.
 Pentru o prezentare pe calculator, în PowerShell:
 
 ```powershell

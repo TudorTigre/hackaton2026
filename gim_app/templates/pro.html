@@ -6,7 +6,7 @@
  <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision; clienții îți plătesc ședința direct ție. Completează profilul de mai jos ca să apari în căutări și în Survey.</p>
  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
  <div class="pro">
-  <form class="box wide regf" id="profil" method="post" action="{{ url_for('save_pro_profile') }}">{{ csrf_field() }}
+  <form class="box wide regf" id="profil" method="post" action="{{ url_for('save_pro_profile') }}" enctype="multipart/form-data">{{ csrf_field() }}
    <div><h2>{{ 'Profilul tău de specialist' if me and me.get('id') else 'Completează-ți profilul de specialist' }}</h2>
     <p>Ce scrii aici e folosit de Survey: atleții primesc recomandarea ta când răspunsurile lor se potrivesc cu profilul tău.{% if my_id %} <a href="{{ url_for('profile', sid=my_id) }}">Vezi profilul tău public</a>.{% endif %}</p></div>
    {% if errors %}<div class="flash err">{% for e in errors %}{{ e }}<br>{% endfor %}</div>{% endif %}
@@ -31,19 +31,21 @@
    <p class="hint">Programul de lucru îl setezi mai jos, o singură dată; din el calculăm automat orele libere și intervalele (dimineața, seara, weekend).</p>
    <div><button class="btn" type="submit">{{ 'Salvează profilul' if me and me.get('id') else 'Creează profilul' }}</button></div>
   </form>
-  <div class="box">
-   <h2>Verificarea profilului</h2><p>Fiecare document e confirmat direct cu instituția care l-a emis.</p>
+  <div class="box" id="verificare">
+   <h2>Verificarea profilului</h2><p>Trimite diplomele, licențele și certificatele. Echipa GIM le verifică și îți dă insigna „Verificat”.</p>
+   {% macro step(n, done, current, title, text) %}<li class="{{ 'd' if done else 'c' if current }}"><i>{{ '✓' if done else n }}</i><div><b>{{ title }}</b><span>{{ text }}</span></div></li>{% endmacro %}
    <ol class="steps">
-    <li class="d"><i>✓</i><div><b>Documente încărcate</b><span>Diplome, licențe, certificate de curs</span></div></li>
-    <li class="d"><i>✓</i><div><b>Confirmare la emitent</b><span>Facultăți, federații, colegii profesionale</span></div></li>
-    <li class="c"><i>3</i><div><b>Premii și rezultate</b><span>Verificate în rezultate oficiale · în curs</span></div></li>
-    <li><i>4</i><div><b>Insigna „Verificat”</b><span>Apare pe profil și te urcă în căutări</span></div></li>
+    {{ step(1, verify.profile, not verify.profile, 'Profil completat', 'Numele, sportul, orașul și prețul') }}
+    {{ step(2, verify.uploaded, verify.profile and not verify.uploaded, 'Documente trimise', 'Diplome, licențe, certificate de curs (PDF, JPG, PNG, max. 4 MB)') }}
+    {{ step(3, verify.approved, verify.pending and not verify.approved, 'Verificare de către echipa GIM', 'în curs, de obicei ~48 h' if verify.pending and not verify.approved else 'Confirmăm fiecare document') }}
+    {{ step(4, verify.verified, verify.approved and not verify.verified, 'Insigna „Verificat”', 'Apare pe profil și te urcă în căutări') }}
    </ol>
-   <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" style="display:grid;gap:8px">{{ csrf_field() }}
-    <input type="file" name="doc" multiple accept=".pdf,.jpg,.jpeg,.png" class="inp" style="padding:10px">
-    <button class="btn" type="submit">＋ Trimite la verificare</button>
-    <p style="font-size:13px;color:var(--mu);margin:0">Verificăm tipul real al fișierului și amprenta lui SHA-256: aceeași diplomă pe două conturi e semnalată automat.</p>
-   </form>
+   <div style="display:grid;gap:8px">
+    <input type="file" name="doc" form="profil" multiple accept=".pdf,.jpg,.jpeg,.png" class="inp" style="padding:10px" aria-label="Documente">
+    <button class="btn" type="submit" form="profil" formaction="{{ url_for('upload') }}">＋ Trimite la verificare</button>
+    <p style="font-size:13px;color:var(--mu);margin:0">Butonul salvează și profilul de mai sus, ca să nu se piardă nimic. Verificăm tipul real al fișierului și amprenta lui SHA-256: aceeași diplomă pe două conturi e semnalată automat.</p>
+   </div>
+   {% if not docs %}<p class="hint">Încă n-ai trimis niciun document.</p>{% endif %}
    <ul class="docs">{% for t, st in docs %}<li><span>{{ t }}</span><em style="color:{{ 'var(--te)' if st=='Verificat' else '#d93025' if st.startswith(('Respins','Semnalat')) else 'var(--mu)' }}">{{ ('✓ ' ~ st) if st=='Verificat' else st }}</em></li>{% endfor %}</ul>
   </div>
   <div class="box">

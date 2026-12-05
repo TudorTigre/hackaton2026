@@ -4,6 +4,7 @@ Specialiștii sunt generați determinist (aceleași date la fiecare pornire),
 ca să nu fie nevoie de o bază de date pentru prototip.
 """
 import math
+import os
 import unicodedata
 from dataclasses import dataclass, field
 
@@ -272,7 +273,13 @@ def _match_profile(s, n) -> None:
     s.about = f"{STYLES[s.style][1]} Lucrez cu {', '.join(LEVEL_PLURAL[x] for x in s.levels)}."
 
 
-SPECIALISTS = _build()
+def demo_profiles_enabled() -> bool:
+    """Profilurile fictive (540 de specialiști, cu diplome și recenzii inventate) apar doar pe calculator,
+    pentru prezentări: GIM_DEMO=1. Pe site (Vercel) apar doar specialiștii reali, cu cont."""
+    return os.environ.get("GIM_DEMO") == "1" and not os.environ.get("VERCEL")
+
+
+SPECIALISTS = _build() if demo_profiles_enabled() else []
 BY_ID = {s.id: s for s in SPECIALISTS}
 
 
