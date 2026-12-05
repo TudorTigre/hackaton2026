@@ -193,6 +193,11 @@ def demo_password() -> str:
 def seed_demo(register_pro) -> None:
     """Creează conturile demo o singură dată. `register_pro` creează profilul public al antrenorului demo."""
     if not demo_enabled():
+        for email, _, _ in DEMO_ACCOUNTS:                 # conturile demo nu trebuie să existe pe site
+            with store.db() as con:
+                row = con.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+            if row:
+                delete_account(dict(row))
         return
     for email, role, name in DEMO_ACCOUNTS:
         uid = create_user(email, demo_password(), role, name)

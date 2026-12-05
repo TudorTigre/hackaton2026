@@ -377,14 +377,10 @@ def weekly_slots(sch: dict) -> int:
     return sum((d["e"] - d["s"]) * 60 // step for d in sch["days"].values() if d["on"] and d["e"] > d["s"])
 
 
-DEMO_DOCS = [("Licență în Educație Fizică și Sport", "Verificat"), ("Licență antrenor fitness, nivel A", "Verificat"),
-             ("Locul 2 — concurs regional de culturism", "În verificare")]
-
-
 def documents(owner):
     with db() as con:
         rows = con.execute("SELECT title, status FROM documents WHERE owner=? ORDER BY id", (owner,)).fetchall()
-    return DEMO_DOCS + [(r["title"], r["status"]) for r in rows]
+    return [(r["title"], r["status"]) for r in rows]
 
 
 # Primii octeți ai fișierului („magic bytes”) spun tipul real, indiferent de extensie.

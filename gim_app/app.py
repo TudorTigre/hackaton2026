@@ -40,8 +40,6 @@ app.config.update(
 store.init_db()
 accounts.init_accounts()
 inbox.init_inbox()
-for _row in store.load_pros():                         # specialiștii înregistrați prin formular
-    data.upsert_registered(_row)
 
 
 def _register_demo_pro(uid: int) -> None:
@@ -65,9 +63,21 @@ def apply_reviews() -> None:
             s.rate, s.revs = stats.get(s.id, (0.0, 0))
 
 
-accounts.seed_demo(_register_demo_pro)
-apply_reviews()
-search_engine.rebuild()
+def reload_pros() -> None:
+    """Specialiștii înregistrați, din baza de date în memorie: adaugă și actualizează profilurile,
+    scoate profilurile conturilor șterse, recalculează notele și indexul de căutare."""
+    rows = store.load_pros()
+    for row in rows:
+        data.upsert_registered(row)
+    alive = {100000 + row["id"] for row in rows}
+    for gone in [x.id for x in SPECIALISTS if not x.demo and x.id not in alive]:
+        data.remove_registered(gone)
+    apply_reviews()
+    search_engine.rebuild()
+
+
+accounts.seed_demo(_register_demo_pro)                 # (sau, cu demo oprit, șterge conturile demo rămase)
+reload_pros()
 _seen_version = [store.shared_version()]
 
 
@@ -76,14 +86,7 @@ def sync_shared_state() -> None:
     reîncărcăm specialiștii din baza de date și golim cache-ul orelor libere (o interogare mică pe cerere)."""
     v = store.shared_version()
     if v != _seen_version[0]:
-        rows = store.load_pros()
-        for row in rows:
-            data.upsert_registered(row)
-        alive = {100000 + row["id"] for row in rows}
-        for gone in [x.id for x in SPECIALISTS if not x.demo and x.id not in alive]:   # conturi șterse
-            data.remove_registered(gone)
-        apply_reviews()
-        search_engine.rebuild()
+        reload_pros()
         store._version[0] += 1
         _seen_version[0] = v
 
@@ -121,7 +124,7 @@ def globals_for_templates():
     user = accounts.current_user()
     return {"me_user": user, "ROLES": accounts.ROLES, "badges": inbox.unread(user) if user else {},
             "NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
-            "csrf_field": security.csrf_field, "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
+            "csrf_field": security.csrf_field, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
             "TIMES": TIMES, "FORMATS": FORMATS, "PRIORITIES": matching.PRIORITIES, "CRITERIA": matching.CRITERIA,
             "ALL_CITIES": sorted(geo.CITY_COORDS), "today_iso": store.today().isoformat()}
 
@@ -352,7 +355,16 @@ def pro_context(me, errors=(), msg=None):
     sch = store.get_schedule(owner())
     my_id = 100000 + me["id"] if me and me.get("id") else None
     upcoming = [(b, when(b), store.started(b)) for b in store.bookings_for_spec(my_id)] if my_id else []
-    return dict(sch=sch, total=store.weekly_slots(sch), docs=store.documents(owner()), day_names=DAY_LONG,
+    docs = store.documents(owner())
+    statuses = [st for _, st in docs]
+    verify = {                                            # pașii verificării, după starea reală a contului
+        "profile": bool(me and me.get("id")),
+        "uploaded": bool(docs),
+        "pending": any(st.startswith(("În verificare", "Semnalat")) for st in statuses),
+        "approved": "Verificat" in statuses,
+        "verified": bool(me and me.get("ver")),
+    }
+    return dict(sch=sch, total=store.weekly_slots(sch), docs=docs, verify=verify, day_names=DAY_LONG,
                 order=[1, 2, 3, 4, 5, 6, 0], view="specialisti", msg=msg, me=me, my_id=my_id, errors=list(errors),
                 upcoming=upcoming, STATUS=store.STATUS)
 
@@ -407,13 +419,18 @@ def save_pro_profile():
     me = store.get_pro(owner())
     if errors:
         return render_template("pro.html", **pro_context(dict(me or {}, **p), errors)), 400
+    s = _store_profile(p, me)
+    return redirect(url_for("profile", sid=s.id))
+
+
+def _store_profile(p, me):
     p["schedule"] = store.get_schedule(owner())
     p["ver"] = bool(me and me.get("ver"))                 # verificarea o face doar adminul
     row = store.save_pro(owner(), p)
     s = data.upsert_registered(row)
     accounts.set_spec(accounts.current_user()["id"], s.id)
     search_engine.rebuild()
-    return redirect(url_for("profile", sid=s.id))
+    return s
 
 
 # ---------- profil și programare ----------
@@ -462,9 +479,21 @@ def mark_booking(bid):
 @app.post("/specialisti/documente")
 @role_required("specialist")
 def upload():
+    """Butonul „Trimite la verificare” trimite și formularul de profil: ce ai completat se salvează odată
+    cu documentele, nu se mai pierde. Documentele se acceptă doar după ce profilul e complet."""
+    me = store.get_pro(owner())
+    if "name" in request.form:
+        p, errors = parse_pro(request.form)
+        if errors:
+            errors.insert(0, "Completează profilul de mai sus, apoi trimite documentele. Nu s-a pierdut nimic din ce ai scris.")
+            return render_template("pro.html", **pro_context(dict(me or {}, **p), errors)), 400
+        _store_profile(p, me)
+    elif not me:
+        return redirect(url_for("pro", msg="Completează și salvează mai întâi profilul."))
     files = [f for f in request.files.getlist("doc") if f and f.filename]
     results = [f"{f.filename[:60]}: {store.add_document(owner(), f.filename[:120], f.read())}" for f in files]
-    return redirect(url_for("pro", msg=" · ".join(results) if results else "Alege un fișier."))
+    msg = " · ".join(results) if results else "Profil salvat. Alege un fișier ca să-l trimiți la verificare."
+    return redirect(url_for("pro", msg=msg) + "#verificare")
 
 
 @app.errorhandler(413)

@@ -41,7 +41,7 @@
     <div class="empty"><b>Momentan nu există {{ SEC[f.sec].many }} pentru filtrele alese{% if f.city %} în {{ f.city }}{% endif %}.</b><br>Încearcă alt oraș, un buget mai mare sau mai puține obiective.</div>
     {% endfor %}
    </div>
-   <p style="font-size:13px;color:var(--mu);margin-top:18px">Specialiștii, diplomele și recenziile din acest prototip sunt fictive, folosite ca date demonstrative. <a href="{{ url_for('tech') }}">Cum funcționează căutarea și asistentul</a></p>
+   <p style="font-size:13px;color:var(--mu);margin-top:18px">{% if DEMO_PROFILES %}Specialiștii, diplomele și recenziile din acest prototip sunt fictive, folosite ca date demonstrative. {% endif %}<a href="{{ url_for('tech') }}">Cum funcționează căutarea și asistentul</a></p>
   </section>
  </div>
 </div>

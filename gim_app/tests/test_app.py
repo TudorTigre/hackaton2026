@@ -456,6 +456,69 @@ def test_admin_test_booking():
     assert "msg=" in athlete.post(f"/programari/{b['id']}/recenzie", data={"stele": "5", "text": "Demo"}).location
 
 
+PRO_FORM = {"name": "Irina Noua", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "110",
+            "years": "5", "needs": ["s"], "levels": ["incepator"], "ages": ["adulti"], "style": "distractiv",
+            "places": ["sala"], "formats": ["individual"], "about": "Test."}
+
+
+def test_new_specialist_verification_steps():
+    c = app.test_client()
+    c.post("/cont-nou?rol=specialist", data={"name": "Irina Noua", "email": "irina@test.ro", "password": "parolabuna1", **AGREE})
+    page = c.get("/specialisti").get_data(as_text=True)
+    assert "Încă n-ai trimis niciun document" in page
+    assert page.count('<li class="d">') == 0                     # nimic bifat înainte să completeze ceva
+    assert "Licență antrenor fitness" not in page                 # fără diplome fictive
+
+    # completează profilul, dar apasă direct „Trimite la verificare”: profilul se salvează odată cu documentul
+    pdf = (io.BytesIO(b"%PDF-1.7 diploma Irina"), "diploma.pdf")
+    r = c.post("/specialisti/documente", data=dict(PRO_FORM, doc=pdf), content_type="multipart/form-data")
+    assert r.status_code == 302
+    me = store.get_pro(f"u{accounts.authenticate('irina@test.ro', 'parolabuna1')['id']}")
+    assert me and me["name"] == "Irina Noua" and me["price"] == 110
+    page = c.get("/specialisti").get_data(as_text=True)
+    assert 'value="Irina Noua"' in page and "diploma.pdf" in page
+    assert page.count('<li class="d">') == 2                     # profil completat + document trimis
+    assert "în curs" in page and "Verificat</em>" not in page
+
+
+def test_upload_keeps_typed_profile_on_error():
+    c = app.test_client()
+    c.post("/cont-nou?rol=specialist", data={"name": "Mihai Grabit", "email": "mihai@test.ro", "password": "parolabuna1", **AGREE})
+    form = dict(PRO_FORM, name="Mihai Grabit", about="Scris cu grijă, să nu se piardă.", price="")    # lipsește prețul
+    r = c.post("/specialisti/documente", data=dict(form, doc=(io.BytesIO(b"%PDF-1.7 m"), "m.pdf")),
+               content_type="multipart/form-data")
+    page = r.get_data(as_text=True)
+    assert r.status_code == 400 and "Nu s-a pierdut nimic" in page
+    assert 'value="Mihai Grabit"' in page and "Scris cu grijă, să nu se piardă." in page
+    assert not store.get_pro(f"u{accounts.authenticate('mihai@test.ro', 'parolabuna1')['id']}")
+    assert "m.pdf" not in str(store.all_documents())
+
+
+def test_demo_profiles_off_by_default():
+    old = dict(os.environ)
+    try:
+        os.environ.pop("GIM_DEMO", None)
+        assert not data.demo_profiles_enabled()
+        os.environ["GIM_DEMO"] = "1"; os.environ["VERCEL"] = "1"
+        assert not data.demo_profiles_enabled()
+    finally:
+        os.environ.clear(); os.environ.update(old)
+
+
+def test_zz_demo_accounts_removed_when_demo_off():
+    """Rulează ultimul: șterge conturile demo, apoi le recreează pentru rularea manuală a celorlalte teste."""
+    old = dict(os.environ)
+    try:
+        os.environ.pop("GIM_DEMO", None)
+        accounts.seed_demo(app_module._register_demo_pro)
+        for email, _, _ in accounts.DEMO_ACCOUNTS:
+            assert not accounts.authenticate(email, accounts.demo_password())
+    finally:
+        os.environ.clear(); os.environ.update(old)
+    accounts.seed_demo(app_module._register_demo_pro)
+    assert accounts.authenticate("atlet@gim.ro", accounts.demo_password())
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -9,7 +9,9 @@ Combină patru semnale, fiecare adus pe aceeași scară 0–1:
 from data import SPECIALISTS
 
 PRIOR_REVIEWS = 25                                          # „încrederea” dată mediei generale
-GLOBAL_MEAN = sum(s.rate * s.revs for s in SPECIALISTS) / sum(s.revs for s in SPECIALISTS)
+DEFAULT_MEAN = 4.7                                         # când nu există încă nicio recenzie
+_revs = sum(s.revs for s in SPECIALISTS)
+GLOBAL_MEAN = sum(s.rate * s.revs for s in SPECIALISTS) / _revs if _revs else DEFAULT_MEAN
 
 WEIGHTS = {"rating": .40, "verified": .20, "availability": .20, "match": .20}
 
