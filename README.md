@@ -1,91 +1,49 @@
-# Antrenori (working name)
+# GIM — Get in Motion
 
-A website where athletes in Romania find a coach for face-to-face sessions in 6 sports: fotbal 1v1, tenis, padel, baschet 1v1, tenis de masă and biliard.
+Platformă românească prin care sportivii găsesc un **antrenor personal** (24 de sporturi) sau un **terapeut pentru sportivi** (kinetoterapie, fizioterapie, masaj sportiv, psihologie, nutriție, osteopatie).
 
-- Product spec: [SPEC.md](SPEC.md)
-- Competition spec: [SPEC_COMPETITION.md](SPEC_COMPETITION.md)
+- **Survey** de ~10 întrebări sau **o singură propoziție** (completată de Google Gemini) → cei mai potriviți 5 specialiști, cu procent și motive.
+- **Programare** pe ore libere, pachet de 4 ședințe, plată cu cardul simulată sau numerar.
+- **Inbox**, notificări, recenzii după ședințele ținute.
+- **Evaluare după ședință** (Progres / Stabil / De lucrat pe 4 categorii) și pagina **„Progresul meu”**.
+- Specialiștii își încarcă diplomele; adminul le verifică și marchează profilul **Verificat**.
 
-**Current state: milestone V1-0 (project skeleton).** There is a Romanian home page with a header, footer and the 6 sport tiles. There are no accounts, database tables or search yet; those come in V1-1 and later.
+Aplicație Flask (Python), pagini generate pe server, fără JavaScript. Online pe **Vercel** (Frankfurt), cu baza de date în **Supabase** (Postgres, UE).
 
-## Tech stack
+## Structura repo-ului
 
-| Part | Tool |
-|---|---|
-| Framework | Next.js 16 (TypeScript, App Router) |
-| Styling | Tailwind CSS 4 |
-| Database, login, files | Supabase, EU region (connection helpers only so far, in `src/lib/supabase/`) |
-| Hosting | Vercel |
-
-## Run it locally
-
-### 1. Install the tools (once)
-- **Node.js 20 or newer** (LTS): <https://nodejs.org>, or on Windows:
-  ```powershell
-  winget install --id OpenJS.NodeJS.LTS -e
-  ```
-- **Git**: <https://git-scm.com>, or `winget install --id Git.Git -e`
-
-Open a new terminal afterwards so `node` and `npm` are found. Check with `node --version`.
-
-### 2. Get the code and install packages
-```powershell
-git clone https://github.com/TudorTigre/hackaton2026.git
-cd hackaton2026
-npm install
+```
+gim_app/          aplicația (Flask): cod, pagini, CSS, teste
+  README.md       pornire, variabile de mediu, conturi demo, deploy
+  METODE.md       explicația algoritmilor, pentru juriu
+docs/
+  SPEC_GIM.md     specificația produsului, așa cum e construit
+  METODE_FINAL.md cum funcționează site-ul, pe înțelesul tuturor
+  SPEC.md, SPEC_COMPETITION.md   primele schițe (istoric)
 ```
 
-### 3. Environment variables (optional for now)
-The home page works without them. You need them from V1-1 onward, when the app starts using Supabase.
-```powershell
-Copy-Item .env.example .env.local
+## Pornire rapidă (pe calculator)
+
+```bash
+cd gim_app
+pip install -r requirements.txt
+python app.py
 ```
-Then fill in `.env.local` with the values from your Supabase project (see below). `.env.local` is git-ignored: **never commit real keys**, and never put them in the code.
 
-| Variable | Where to find it |
-|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase dashboard → Project Settings → Data API → Project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase dashboard → Project Settings → API Keys → Publishable key |
+Deschide <http://127.0.0.1:5000>. Pentru conturile și specialiștii demo, pornește cu `GIM_DEMO=1` (detalii în [gim_app/README.md](gim_app/README.md)).
 
-Only the *publishable* key belongs here. The secret (service role) key must never be in a `NEXT_PUBLIC_` variable.
+Teste:
 
-### 4. Start the app
-```powershell
-npm run dev
+```bash
+cd gim_app && python -m pytest -q tests
 ```
-Open <http://localhost:3000>. Edits to files in `src/` show up in the browser straight away.
 
-### Other commands
-| Command | What it does |
-|---|---|
-| `npm run lint` | Checks the code with ESLint |
-| `npm run build` | Builds the production version (also checks TypeScript) |
-| `npm start` | Runs the production build locally, after `npm run build` |
+## Online
 
-## Create the Supabase project (once)
-1. Sign up at <https://supabase.com> and click **New project**.
-2. Choose the region **Central EU (Frankfurt)**, so data stays in the EU (GDPR, SPEC.md section 7).
-3. Save the database password in a password manager. It is not needed in this app.
-4. Copy the Project URL and publishable key into `.env.local` (step 3 above).
+Vercel → proiect cu **Root Directory `gim_app`**, preset **Flask**. Fiecare merge în `main` publică automat. Variabilele de mediu (`DATABASE_URL`, `GIM_SECRET_KEY`, `GEMINI_API_KEY`) se pun doar în Vercel → Settings → Environment Variables, niciodată în cod. Pașii compleți: [gim_app/README.md](gim_app/README.md#online-vercel--supabase).
 
-## Deploy on Vercel
-1. Sign in at <https://vercel.com> with GitHub and click **Add New → Project**.
-2. Import this GitHub repository. Vercel detects Next.js; keep the default settings.
-3. Under **Environment Variables**, add the same two variables as in `.env.local`.
-4. Click **Deploy**. Every push to `main` deploys again automatically.
+## Mai mult
 
-Note: Vercel's free Hobby plan is for non-commercial use. Expect the Pro plan at launch (SPEC.md section 6).
-
-## Project layout
-```
-src/
-  app/
-    layout.tsx        Romanian page frame: header, footer, metadata
-    page.tsx          Home page
-    globals.css       Tailwind and base styles
-  components/         Header, Footer, SportTile
-  lib/
-    strings.ts        All Romanian text (change the brand name here)
-    sports.ts         The 6 sports and their slugs
-    supabase/         Supabase clients for browser and server (not used yet)
-.env.example          Names of the environment variables, without values
-```
+- Ce face produsul și de ce: [docs/SPEC_GIM.md](docs/SPEC_GIM.md)
+- Cum funcționează site-ul, pe înțelesul tuturor: [docs/METODE_FINAL.md](docs/METODE_FINAL.md)
+- Detalii tehnice și formule: [gim_app/METODE.md](gim_app/METODE.md) și pagina `/tehnic` din aplicație

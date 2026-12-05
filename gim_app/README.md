@@ -1,6 +1,6 @@
 # GIM (Get in Motion) — aplicația în Python
 
-Aceeași aplicație ca prototipul din `public/gim/`, dar cu toată logica în Python (Flask). Paginile sunt HTML generat pe server, fără JavaScript.
+Toată logica e în Python (Flask). Paginile sunt HTML generat pe server, fără JavaScript. Specificația produsului: [`docs/SPEC_GIM.md`](../docs/SPEC_GIM.md).
 
 ## Pornire
 
@@ -14,7 +14,7 @@ Apoi deschide <http://127.0.0.1:5000>. Fără cont, aplicația te duce la login:
 
 Pe calculator datele se salvează în fișierul `gim.db` (SQLite). Online se salvează în Supabase (vezi „Online: Vercel + Supabase”).
 
-Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
+Teste: `python -m pytest -q tests`.
 
 ## Fișiere
 
@@ -23,19 +23,19 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `app.py` | Paginile (rutele Flask), API-ul JSON și pagina `/tehnic` pentru juriu |
 | `data.py` | Sporturi, tipuri de specialiști, profilul de potrivire și cei 540 de specialiști fictivi (432 traineri, 108 terapeuți) |
 | `matching.py` | Survey-ul de potrivire: filtre obligatorii + analiză multi-criteriu (sumă ponderată) + explicații |
-| `nlu.py` | Clasificatorul Naive Bayes (161 de fraze de antrenament) și recunoașterea sporturilor cu greșeli de scriere |
-| `llm.py` | Asistentul GIM: Survey dintr-o propoziție (Google Gemini, cu analiză locală de rezervă) |
+| `nlu.py` | Recunoașterea sporturilor cu greșeli de scriere (folosită de analiza locală) și clasificatorul Naive Bayes al vechiului asistent |
+| `llm.py` | Survey dintr-o propoziție (Google Gemini, cu analiză locală de rezervă) |
 | `assistant.py` | Vechiul chat al asistentului, folosit acum doar de API-ul `/api/asistent` |
 | `search_engine.py` | Index inversat + BM25 pentru căutarea după text |
 | `ranking.py` | Media bayesiană a notelor și scorul de recomandare explicabil |
 | `geo.py` | Coordonatele a 41 de orașe, distanța haversine, raza de 35 km |
 | `textutil.py` | Normalizare, stemming pentru română, distanța Damerau–Levenshtein |
-| `store.py` | Baza de date (Supabase/Postgres online, SQLite pe calculator): programări, documente, program, conversații), cache LRU, verificarea fișierelor (magic bytes, SHA-256) |
+| `store.py` | Baza de date (Supabase/Postgres online, SQLite pe calculator): programări, documente, program, conversații, evaluări, poze), cache LRU, verificarea fișierelor (magic bytes, SHA-256) |
 | `security.py` | CSRF, token bucket, antete de securitate (CSP fără JavaScript) |
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
 | `accounts.py` | Conturi cu trei roluri (Atlet, Specialist, Admin), parole scrypt, acces pe roluri, conturi demo |
 | `inbox.py` | Mesaje Atlet ↔ Specialist și notificări cu livrare amânată în afara programului |
-| `tests/test_app.py` | 38 de teste |
+| `tests/test_app.py` | Testele (pytest), rulate pe SQLite și pe Postgres |
 | `vercel.json` | Serverele Vercel rulează în Frankfurt, lângă baza de date |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
@@ -43,11 +43,11 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 
 - **Prima vizită**: atletul alege „Antrenor personal” sau „Terapie pentru sportivi”, apoi primește **Survey-ul** adaptat serviciului (10–11 întrebări) → cei mai potriviți 5 specialiști, cu procent, motive și calculul detaliat.
 - **Înregistrarea specialiștilor** (în „Sunt specialist”): obiective, niveluri, vârste, stil, locuri, format; profilul apare imediat în căutare și în test.
-- **Căutare** cu filtre (sport, obiectiv, tip de specialist, oraș, buget, verificați, ordine).
+- **Căutare** după text (BM25, tolerantă la greșeli), cu sortare.
 - **Profil** cu diplome, cursuri, premii (cu statusul verificării) și recenzii.
 - **Programare**: serviciu → zi → oră liberă → unde (sală cu adresă, aer liber, domiciliu, online) → plata (card simulat sau numerar) → nume. **Pachetul de 4 ședințe** se rezervă în 4 zile sau ore diferite, toate deodată (totul sau nimic). Aceeași oră nu poate fi rezervată de două ori (index unic în baza de date).
 - **Plata cu cardul e simulată**: nu se cer date de card și nu se iau bani.
-- **Ecran de bun venit** pentru vizitatorii fără cont; fundal bleu (#B8D9F5), accent navy (#10294C) la antrenori și gri-albastru (#718096) la terapeuți.
+- **Ecran de bun venit** pentru vizitatorii fără cont. Culori: turcoaz #06A2AE (antrenori), verde pastel #A9CF7C (terapeuți), galben #F5B704, fundal #F7F7F7; logo kettlebell.
 - **Conturi** cu trei roluri și un singur login; **Inbox** cu specialiștii și **notificări** (clopoțelul din meniu).
 - **Programările mele**, cu anulare (necesită cont de atlet).
 - **Statusul ședinței**: după ora ședinței, specialistul o marchează „Ținută” sau „Nu s-a prezentat”; doar după o ședință ținută atletul poate lăsa o recenzie (1–5 stele), care schimbă nota din căutare.
@@ -58,9 +58,9 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Poză de profil** pentru toți (Contul meu; specialiștii și din Panou): JPEG/PNG/WebP de cel mult 4 MB, tăiată pătrat la 320 px și resalvată ca JPEG, fără metadate (EXIF, GPS). Apare în căutare, pe profil, la programare, în meniu și în Inbox.
 - **Confirmarea emailului (demo)**: conturile noi primesc un link de confirmare; până îl deschid nu pot face programări, plăti, scrie mesaje sau trimite documente. Prototipul nu trimite emailuri reale: linkul apare pe ecran („emailul” afișat) și în Vercel → Logs (`[GIM email demo]`). Conturile mai vechi sunt considerate confirmate.
 - **Survey dintr-o propoziție (AI)**: pe pagina de start, atletul scrie ce caută („mă doare genunchiul, Cluj, seara, până în 150 lei”). Google Gemini completează Survey-ul (JSON cu schemă fixă, validat ca formularul), apoi potrivirea o face algoritmul nostru, cu motive. Fără cheie sau dacă Gemini nu răspunde în 12 s, folosim analiza locală (cuvinte-cheie, sport și oraș tolerante la greșeli). Atletul vede ce am înțeles și poate corecta în Survey. La Gemini trimitem doar propoziția (`llm.py`).
-- **Panoul specialistului**: încărcare documente (se salvează doar numele), program săptămânal salvat, numărul de sloturi calculat.
+- **Panoul specialistului**: profil, poză, documente pentru verificare, program săptămânal, programările (Ținută / Nu s-a prezentat, evaluare).
 - **Survey-ul** (meniul „Survey”): caseta „Spune-ne într-o propoziție” (Gemini), cu Survey-ul clasic dedesubt. Vezi mai jos „Survey dintr-o propoziție (AI)”.
-- **Pagina `/tehnic`**: cifrele live ale algoritmilor (acuratețe, timp de căutare, cache), pentru prezentare.
+- **Pagina `/tehnic`**: arhitectura, Gemini, potrivirea, căutarea, progresul și securitatea, cu cifre live, pentru prezentare.
 
 ## Conturi demo (doar pe calculator)
 

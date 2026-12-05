@@ -2,6 +2,8 @@
 
 Version: 0.2 (draft) · Date: 2026-12-04 · Status: for review before any code is written
 
+> **Historical draft.** This was the first plan, written before any code. The product that was actually built is described in [SPEC_GIM.md](SPEC_GIM.md).
+
 **Changes in 0.2:**
 - The sport list now matches `SPEC_COMPETITION.md`: 6 sports.
 - Sessions are face to face only, and online coaching is removed.
