@@ -56,14 +56,21 @@ This is a proof of concept that will not be released, so the business model is s
 
 # Part B: Build plan
 
+**Status (Dec 5, 2026): M0–M9 are built.** The demo walkthrough in section 9 passes in a real browser (`npm run test:demo`, 27 checks). Screen designs: <https://claude.ai/artifact/3LWPw81FfftzQaUd8uEenb>.
+
+**Change made while building [DEFAULT]:** no Supabase project was available, so the proof of concept uses a **local SQLite database** (built into Node.js 22.5+) and its own email and password login:
+- The tables are the ones in section 3, and they are created and filled with test data automatically.
+- Permissions are checked in every Server Action and page, instead of by Supabase Row Level Security.
+- Moving to Supabase later means porting `src/lib/db/schema.ts`, `src/lib/data.ts` and `src/lib/actions/`.
+
 ## 1. Stack
-The V1-0 skeleton stays as it is:
+The V1-0 skeleton stays, except for the database (see the status note above):
 
 | Part | Tool |
 |---|---|
 | Framework | Next.js 16.5, App Router, TypeScript, with `cacheComponents` turned on |
 | Styling | Tailwind CSS 4 |
-| Database, login | Supabase (Postgres, Auth, Row Level Security) |
+| Database, login | **Built:** SQLite (`node:sqlite`) with its own email and password login. **Later:** Supabase (Postgres, Auth, Row Level Security) |
 | Hosting (optional for the demo) | Vercel |
 
 **Next.js 16 points to follow** (from `node_modules/next/dist/docs/`):
@@ -105,7 +112,7 @@ reviews           id, booking_id (unique), athlete_id, coach_id,
 ```
 
 **Derived rules:**
-- **Coach is visible** in search and on the public profile when `approval_status = 'approved'` **and** the coach has a subscription with `status in ('trialing','active')` and `current_period_end > now()`. This is a SQL view, `public_coaches`, that includes the average rating and the number of reviews.
+- **Coach is visible** in search and on the public profile when `approval_status = 'approved'` **and** the coach's latest subscription has `current_period_end > now()`. This covers `trialing` and `active`, and also `cancelled` until its period ends. In the SQLite build this is the `VISIBLE_SQL` condition in `src/lib/subscription.ts`. In Supabase it would be a `public_coaches` view.
 - **Subscription (simulated):**
   - Start trial: `plan = trial`, `status = trialing`, `current_period_end = now + TRIAL_DAYS`. Each coach gets one trial.
   - Subscribe monthly or yearly: `status = active`, `current_period_end = now + 1 month` or `now + 1 year`.
@@ -116,7 +123,7 @@ reviews           id, booking_id (unique), athlete_id, coach_id,
 - **Chat:** one thread per booking, open to the athlete and the coach of that booking. In V1 the page refreshes after sending, and Supabase Realtime can come later.
 - **Review:** only the booking's athlete can write one, only when the booking is `completed`, and only once per booking. The `UNIQUE(booking_id)` constraint, the action and RLS all check this.
 
-**Row Level Security** is on for every table:
+**Access rules** (planned as Supabase Row Level Security; in the SQLite build each page and Server Action checks them):
 - Users read and edit their own profile.
 - Anyone can read `public_coaches`, and coaches read and edit their own `coaches` row. A coach cannot change `approval_status`.
 - `bookings` and `messages` can be read only by the two people in the booking.
@@ -194,7 +201,7 @@ supabase/
 - All people, photos, phone numbers and reviews are made up. No real documents are used.
 - Use placeholder avatars or initials.
 
-## 8. Seed accounts (`supabase/seed.sql`)
+## 8. Seed accounts (`src/lib/db/seed.ts`)
 The password for every test account is `Test1234!`.
 
 | Email | Role | State |
@@ -215,7 +222,7 @@ About 10 more made-up coaches cover the other sports and cities, so search has r
 2. **Admin:** approve `coach.nou`. Check `/admin/abonamente` and `/admin/rapoarte`.
 3. **Athlete:** log in as `mihai.atlet`, search for the coach's sport and city, find `coach.nou`, open the profile, read the cancellation terms and book a slot.
 4. **Coach:** confirm the request and reply in the chat.
-5. To get past the session time quickly, the seed contains a booking that is already over. Alternatively, an admin-only "simulate: end session" button moves `ends_at` into the past.
+5. To get past the session time quickly, the coach uses the "Simulare: încheie ședința acum" (Simulation: end the session now) button on the booking page, which moves the session into the past. The seed also contains a session that is already over (for `ana.atlet`).
 6. **Coach:** mark the booking completed.
 7. **Athlete:** leave a 5-star review. It appears on the profile.
 8. **Negative checks:**
@@ -223,8 +230,6 @@ About 10 more made-up coaches cover the other sports and cities, so search has r
    - `coach.expirat` and unapproved coaches do not appear in search.
    - A user who is not part of a booking cannot open its chat.
 
-## 10. Before coding: needed from you
-- A Supabase project (EU region), with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` put in `.env.local`.
-- The seed script also needs the secret key, `SUPABASE_SERVICE_ROLE_KEY`, used only on the server and never in a `NEXT_PUBLIC_` variable.
-- **Alternative:** the Supabase CLI with a local database (`supabase start`, which needs Docker).
-- Confirm or change the **[DEFAULT]** choices above: cities, UI language, and what "reports" means.
+## 10. Still open
+- Confirm or change the **[DEFAULT]** choices above: cities, UI language, what "reports" means, and the SQLite database.
+- **Hosting:** to host the app online (for example on Vercel), move the data to a hosted database such as Supabase. A Supabase project would need `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, plus `SUPABASE_SERVICE_ROLE_KEY` for the seed script, which is used only on the server.

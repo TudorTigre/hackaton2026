@@ -1,5 +1,4 @@
-// The 6 launch sports, shared by the marketplace (SPEC.md) and competition
-// (SPEC_COMPETITION.md). The Sport table seed in V1-1 must use the same slugs.
+// The 6 sports at launch. Coaches pick from these; the slugs are stored in the database.
 export type Sport = {
   slug: string;
   nameRo: string;

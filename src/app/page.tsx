@@ -1,26 +1,8 @@
+import Link from "next/link";
 import { SportTile } from "@/components/SportTile";
 import { SPORTS } from "@/lib/sports";
 import { strings } from "@/lib/strings";
-
-// The two buttons lead to pages from later milestones, so they are disabled for now.
-function ComingSoonButton({ label, primary }: { label: string; primary?: boolean }) {
-  return (
-    <span
-      aria-disabled="true"
-      title={strings.comingSoon}
-      className={`inline-flex cursor-not-allowed items-center gap-2 rounded-lg px-5 py-3 font-semibold opacity-80 ${
-        primary
-          ? "bg-emerald-700 text-white"
-          : "border border-emerald-700 bg-white text-emerald-800"
-      }`}
-    >
-      {label}
-      <span className="rounded bg-black/10 px-1.5 py-0.5 text-xs font-medium">
-        {strings.comingSoon}
-      </span>
-    </span>
-  );
-}
+import { btn } from "@/components/ui";
 
 export default function Home() {
   return (
@@ -31,8 +13,8 @@ export default function Home() {
         </h1>
         <p className="mt-4 max-w-2xl text-lg text-slate-600">{strings.hero.text}</p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <ComingSoonButton label={strings.hero.findTrainer} primary />
-          <ComingSoonButton label={strings.hero.becomeTrainer} />
+          <Link href="/antrenori" className={btn.primary}>{strings.hero.findTrainer}</Link>
+          <Link href="/signup?rol=antrenor" className={btn.secondary}>{strings.hero.becomeTrainer}</Link>
         </div>
       </section>
 

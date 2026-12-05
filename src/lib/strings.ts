@@ -1,50 +1,39 @@
-// All user-facing text, in Romanian (SPEC.md section 6: one file of strings).
+// Text used across the whole site, in Romanian. Page-specific text lives in each page.
 
 export const strings = {
-  // The brand name is still open (SPEC.md, open question 1). Change it here only.
+  // The brand name is still open. Change it here only.
   siteName: "Antrenori",
-  siteTagline: "Antrenori de sport verificați, față în față, în toată România",
+  siteTagline: "Rezervă un antrenor personal, față în față",
 
   meta: {
-    title: "Antrenori: găsește-ți antrenorul de sport",
+    title: "Antrenori: găsește și rezervă un antrenor personal",
     description:
-      "Găsește un antrenor verificat pentru fotbal 1v1, tenis, padel, baschet 1v1, tenis de masă sau biliard. Sesiuni față în față, în orașul tău.",
+      "Găsește un antrenor aprobat pentru fotbal 1v1, tenis, padel, baschet 1v1, tenis de masă sau biliard, alege ora și rezervă direct din aplicație.",
   },
 
-  comingSoon: "În curând",
-
   hero: {
-    title: "Găsește antrenorul potrivit pentru sportul tău",
-    text: "Antrenori aprobați de echipa noastră, cu premii sportive verificate. Te antrenezi față în față, pe teren, la masă sau la club, aproape de tine.",
-    findTrainer: "Găsește-ți antrenorul",
+    title: "Găsește antrenorul potrivit și rezervă o oră",
+    text: "Antrenori aprobați de echipa noastră, cu prețuri, program și recenzii de la sportivi care s-au antrenat cu ei. Plătești antrenorul direct.",
+    findTrainer: "Găsește un antrenor",
     becomeTrainer: "Devino antrenor",
   },
 
   sports: {
     title: "Sporturi",
-    text: "Șase sporturi la lansare. Toate sesiunile sunt față în față.",
+    text: "Șase sporturi la lansare, în București și Cluj-Napoca.",
   },
 
   howItWorks: {
     title: "Cum funcționează",
     steps: [
-      {
-        title: "Caută",
-        text: "Alege sportul, nivelul și orașul. Vezi antrenorii aprobați din zona ta.",
-      },
-      {
-        title: "Trimite o cerere",
-        text: "Propune până la trei variante de zi și oră și scrie un scurt mesaj.",
-      },
-      {
-        title: "Antrenează-te",
-        text: "Când antrenorul acceptă, primiți datele de contact și vă vedeți față în față.",
-      },
+      { title: "Caută", text: "Filtrează după sport, zonă și preț. Vezi profilul, prețul și recenziile." },
+      { title: "Rezervă", text: "Alege o oră liberă din calendarul antrenorului și trimite cererea." },
+      { title: "Antrenează-te", text: "Antrenorul confirmă, vorbiți în chat, iar după ședință lași o recenzie." },
     ],
   },
 
   footer: {
-    note: "Toate sesiunile au loc față în față. Platforma nu percepe comisioane în prima versiune.",
+    note: "Proiect demonstrativ: datele sunt inventate și nu se fac plăți prin aplicație.",
     rights: "Toate drepturile rezervate.",
   },
 } as const;
