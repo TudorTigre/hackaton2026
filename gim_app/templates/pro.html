@@ -1,10 +1,36 @@
 {% extends "base.html" %}
+{% from "_quiz_macros.html" import area_select, opts, style_cards with context %}
 {% block body %}
 <main class="page"><div class="wrap">
  <h1>Panoul specialistului</h1>
- <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision; clienții îți plătesc ședința direct ție. Exemplu pentru un trainer fictiv: Andrei Popescu, fitness, București.</p>
+ <p class="lead">Îți încarci actele o dată, îți setezi programul o dată. Noi verificăm, te promovăm în căutări și umplem orele libere cu clienți. Abonament Pro: 199 lei pe lună, fără comision; clienții îți plătesc ședința direct ție. Completează profilul de mai jos ca să apari în căutări și în testul de potrivire.</p>
  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
  <div class="pro">
+  <form class="box wide regf" id="profil" method="post" action="{{ url_for('save_pro_profile') }}">{{ csrf_field() }}
+   <div><h2>{{ 'Profilul tău de specialist' if me and me.get('id') else 'Înregistrează-te ca specialist' }}</h2>
+    <p>Ce scrii aici e folosit de testul de potrivire: atleții primesc recomandarea ta când răspunsurile lor se potrivesc cu profilul tău.{% if my_id %} <a href="{{ url_for('profile', sid=my_id) }}">Vezi profilul tău public</a>.{% endif %}</p></div>
+   {% if errors %}<div class="flash err">{% for e in errors %}{{ e }}<br>{% endfor %}</div>{% endif %}
+   {% set m = me or {} %}
+   <div class="row2">
+    <div><label class="lb2" for="name">Nume complet</label><input class="inp" id="name" name="name" value="{{ m.name or '' }}" placeholder="ex. Andrei Popescu" required></div>
+    <div><label class="lb2" for="area">Sport sau domeniu</label>{{ area_select('area', (m.sec ~ ':' ~ m.dom) if m.dom else '', '', '') }}</div>
+    <div><label class="lb2" for="role">Tipul tău</label><input class="inp" id="role" name="role" value="{{ m.role or '' }}" placeholder="ex. Antrenor portari"></div>
+   </div>
+   <div class="row2">
+    <div><label class="lb2" for="pcity">Oraș</label><input class="inp" id="pcity" name="city" list="orase2" value="{{ m.city or '' }}" required><datalist id="orase2">{% for c in ALL_CITIES %}<option value="{{ c }}">{% endfor %}</datalist></div>
+    <div><label class="lb2" for="price">Preț ședință (lei)</label><input class="inp" id="price" name="price" type="number" min="30" max="1000" value="{{ m.price or '' }}" required></div>
+    <div><label class="lb2" for="years">Ani de experiență</label><input class="inp" id="years" name="years" type="number" min="0" max="60" value="{{ m.years if m.years is defined else '' }}"></div>
+   </div>
+   <div><label class="lb2">Pe ce obiective lucrezi?</label>{{ opts('needs', NEEDS.items(), m.needs or []) }}</div>
+   <div><label class="lb2">Cu ce niveluri lucrezi?</label>{{ opts('levels', LEVELS.items(), m.levels or []) }}</div>
+   <div><label class="lb2">Cu ce vârste lucrezi?</label>{{ opts('ages', AGES.items(), m.ages or []) }}</div>
+   <div><label class="lb2">Stilul tău</label>{{ style_cards('style', m.style or '', false) }}</div>
+   <div><label class="lb2">Unde ții ședințele?</label>{{ opts('places', PLACES.items(), m.places or []) }}</div>
+   <div><label class="lb2">Format</label>{{ opts('formats', FORMATS.items(), m.formats or ['individual']) }}</div>
+   <div><label class="lb2" for="about">Despre tine (apare pe profil)</label><textarea id="about" name="about" maxlength="600" placeholder="Cum arată o ședință cu tine, ce rezultate au clienții tăi…">{{ m.about or '' }}</textarea></div>
+   <p class="hint">Programul de lucru îl setezi mai jos, o singură dată; din el calculăm automat orele libere și intervalele (dimineața, seara, weekend).</p>
+   <div><button class="btn" type="submit">{{ 'Salvează profilul' if me and me.get('id') else 'Creează profilul' }}</button></div>
+  </form>
   <div class="box">
    <h2>Verificarea profilului</h2><p>Fiecare document e confirmat direct cu instituția care l-a emis.</p>
    <ol class="steps">

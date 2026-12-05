@@ -9,19 +9,20 @@ O căutare costă O(cuvinte în interogare × profiluri care conțin cuvântul),
 import math
 from collections import Counter, defaultdict
 
-from data import NEEDS, SPECIALISTS
+from data import NEEDS, SPECIALISTS, STYLES
 from textutil import damerau, tokens, typo_budget
 
 K1, B = 1.2, 0.75                   # parametrii standard BM25: saturația frecvenței și normalizarea lungimii
 
 # Câmpurile importante contează de mai multe ori (o formă simplă de „field boosting”).
-FIELD_WEIGHT = {"name": 3, "role": 3, "dom": 3, "city": 2, "needs": 2, "creds": 1}
+FIELD_WEIGHT = {"name": 3, "role": 3, "dom": 3, "city": 2, "needs": 2, "creds": 1, "about": 1}
 
 
 def _document(s) -> list[str]:
     parts = {"name": s.name, "role": s.role, "dom": s.dom, "city": s.city,
              "needs": " ".join(NEEDS[n] for n in s.needs),
-             "creds": " ".join(c[0] for c in s.dip + s.cur + s.awd)}
+             "creds": " ".join(c[0] for c in s.dip + s.cur + s.awd),
+             "about": f"{s.about} {STYLES[s.style][0]}"}
     out = []
     for field, text in parts.items():
         out += tokens(text) * FIELD_WEIGHT[field]
@@ -72,3 +73,9 @@ class BM25Index:
 
 
 INDEX = BM25Index(SPECIALISTS)
+
+
+def rebuild() -> None:
+    """Reconstruiește indexul după ce se înregistrează un specialist nou (~10 ms)."""
+    global INDEX
+    INDEX = BM25Index(SPECIALISTS)

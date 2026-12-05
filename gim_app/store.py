@@ -37,6 +37,8 @@ def init_db() -> None:
 
         CREATE TABLE IF NOT EXISTS schedules (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS chats (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS pros (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT UNIQUE NOT NULL,
+                                         data TEXT NOT NULL, created TEXT NOT NULL);
         """)
         cols = {r["name"] for r in con.execute("PRAGMA table_info(documents)")}
         for col in ("sha256", "kind"):                      # migrare pentru baze create de versiunea veche
@@ -79,7 +81,8 @@ def slots(s: Specialist, i: int, booked: set | None = None):
     cur_hour = now().hour
     out = []
     for h in range(s.start, s.end):
-        taken = (i == 0 and h <= cur_hour) or rnd(s.id * 97 + i * 13 + h * 3.1) < .42 or (d.isoformat(), h) in booked
+        busy = s.demo and rnd(s.id * 97 + i * 13 + h * 3.1) < .42       # ocupare simulată doar la profilurile demo
+        taken = (i == 0 and h <= cur_hour) or busy or (d.isoformat(), h) in booked
         out.append({"h": h, "taken": taken})
     return out
 
@@ -214,3 +217,28 @@ def load_chat(owner):
 def save_chat(owner, state) -> None:
     with db() as con:
         con.execute("INSERT OR REPLACE INTO chats(owner,data) VALUES(?,?)", (owner, json.dumps(state, ensure_ascii=False)))
+
+
+# ---------- specialiști înregistrați prin formular ----------
+
+def save_pro(owner, profile: dict) -> dict:
+    with db() as con:
+        row = con.execute("SELECT id FROM pros WHERE owner=?", (owner,)).fetchone()
+        if row:
+            con.execute("UPDATE pros SET data=? WHERE owner=?", (json.dumps(profile, ensure_ascii=False), owner))
+            pid = row["id"]
+        else:
+            pid = con.execute("INSERT INTO pros(owner,data,created) VALUES(?,?,?)",
+                              (owner, json.dumps(profile, ensure_ascii=False), now().isoformat())).lastrowid
+    _version[0] += 1
+    return dict(profile, id=pid, owner=owner)
+
+
+def load_pros() -> list[dict]:
+    with db() as con:
+        rows = con.execute("SELECT id, owner, data FROM pros ORDER BY id").fetchall()
+    return [dict(json.loads(r["data"]), id=r["id"], owner=r["owner"]) for r in rows]
+
+
+def get_pro(owner):
+    return next((p for p in load_pros() if p["owner"] == owner), None)

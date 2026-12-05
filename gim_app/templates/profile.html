@@ -9,14 +9,24 @@
  <div class="panel">
   <div class="ph"><div class="av">{{ s.initials }}</div><div><h2>{{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.dom }} · {{ s.city }}</div>
    {% if s.ver %}<span class="badge">{{ badge() }} Profil verificat</span>{% else %}<span class="badge p">Verificare în curs</span>{% endif %}</div></div>
-  <div class="qs"><div><b>★ {{ s.rate }}</b><span>{{ s.revs }} recenzii · scor ajustat {{ bayes }}</span></div><div><b>{{ s.years }} ani</b><span>experiență</span></div><div><b>{{ s.price }} lei</b><span>ședință 60 min</span></div><div><b>{{ nf.label.split(',')[0] if nf else '—' }}</b><span>primul loc liber</span></div></div>
+  <div class="qs">{% if s.revs %}<div><b>★ {{ s.rate }}</b><span>{{ s.revs }} recenzii · scor ajustat {{ bayes }}</span></div>{% else %}<div><b>Nou</b><span>pe GIM</span></div>{% endif %}<div><b>{{ s.years }} ani</b><span>experiență</span></div><div><b>{{ s.price }} lei</b><span>ședință 60 min</span></div><div><b>{{ nf.label.split(',')[0] if nf else '—' }}</b><span>primul loc liber</span></div></div>
   <div class="sc">
-   <p style="margin:0">Lucrez cu {% for n in s.needs %}{{ NEEDS[n]|lower }}{{ ', ' if not loop.last }}{% endfor %}. Fiecare client primește o evaluare inițială și un plan pe obiective măsurabile.</p>
-   <h3>Diplome și licențe</h3>{{ creds(s.dip, s.ver) }}
-   <h3>Cursuri</h3>{{ creds(s.cur, true) }}
+   <p style="margin:0">{{ s.about or 'Fiecare client primește o evaluare inițială și un plan pe obiective măsurabile.' }}</p>
+   <h3>Cum lucrează</h3>
+   <table class="tt how2">
+    <tr><td>Stil</td><td><b>{{ STYLES[s.style][0] }}</b> — {{ STYLES[s.style][1] }}</td></tr>
+    <tr><td>Obiective</td><td>{% for n in s.needs %}{{ NEEDS[n] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td>Niveluri</td><td>{% for x in s.levels %}{{ LEVELS[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td>Vârste</td><td>{% for x in s.ages %}{{ AGES[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td>Unde</td><td>{% for x in s.places %}{{ PLACES[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td>Format</td><td>{% for x in s.formats %}{{ FORMATS[x] }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    <tr><td>Program</td><td>{% for x in s.times %}{{ TIMES[x][0] }}{{ ', ' if not loop.last }}{% endfor %} ({{ '%02d' % s.start }}:00–{{ '%02d' % s.end }}:00)</td></tr>
+   </table>
+   <h3>Diplome și licențe</h3>{% if s.dip %}{{ creds(s.dip, s.ver) }}{% else %}<p class="hint">Documentele acestui specialist sunt în verificare.</p>{% endif %}
+   {% if s.cur %}<h3>Cursuri</h3>{{ creds(s.cur, true) }}{% endif %}
    {% if s.awd %}<h3>Premii și rezultate</h3>{{ creds(s.awd, true) }}{% endif %}
    <div class="how"><b style="color:var(--ink)">Cum verificăm:</b> cerem documentul original, confirmăm cu instituția emitentă și căutăm premiile în rezultatele oficiale. Recenziile pot fi lăsate doar după o ședință programată și încheiată.</div>
-   <h3>Recenzii <span style="color:var(--mu);font-weight:500;font-size:14px">★ {{ s.rate }} din {{ s.revs }}</span></h3>
+   {% if s.revs %}<h3>Recenzii <span style="color:var(--mu);font-weight:500;font-size:14px">★ {{ s.rate }} din {{ s.revs }}</span></h3>{% else %}<h3>Recenzii</h3><p class="hint">Încă nu are recenzii. Primele apar după primele ședințe încheiate.</p>{% endif %}
    {% for r in s.rv %}<div class="rv"><b>{{ r[0] }}</b> <span style="color:#f5a300">{{ '★' * r[1] }}</span> <span class="w">· ședință confirmată</span><p>{{ r[2] }}</p></div>{% endfor %}
   </div>
   <div class="foot"><div><b>{{ s.price }} lei</b><div style="font-size:13px;color:var(--mu)">plătești direct specialistului</div></div><a class="btn" href="{{ url_for('book', sid=s.id) }}">Alege ziua și ora</a></div>

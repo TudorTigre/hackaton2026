@@ -11,13 +11,16 @@ from datetime import timedelta
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 
 import assistant
+import data
 import geo
+import matching
 import nlu
 import ranking
 import security
+import search_engine
 import store
-from data import BY_ID, CITIES, DAY_LONG, DAY_SHORT, MONTHS, NEEDS, SEC, SPECIALISTS, all_roles
-from search_engine import INDEX
+from data import (AGES, BY_ID, CITIES, DAY_LONG, DAY_SHORT, FORMATS, LEVELS, MONTHS, NEEDS, PLACES, SEC,
+                  SPECIALISTS, STYLES, TIMES, all_roles)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("GIM_SECRET_KEY") or secrets.token_hex(32)
@@ -27,6 +30,9 @@ app.config.update(
     MAX_CONTENT_LENGTH=10 * 1024 * 1024,              # documente de cel mult 10 MB
 )
 store.init_db()
+for _row in store.load_pros():                         # specialiștii înregistrați prin formular
+    data.upsert_registered(_row)
+search_engine.rebuild()
 
 
 def owner() -> str:
@@ -58,7 +64,9 @@ def globals_for_templates():
         today = store.today().isoformat()
         return sum(1 for b in store.my_bookings(owner()) if b["day"] >= today)
     return {"NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
-            "csrf_field": security.csrf_field}
+            "csrf_field": security.csrf_field, "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
+            "TIMES": TIMES, "FORMATS": FORMATS, "PRIORITIES": matching.PRIORITIES, "CRITERIA": matching.CRITERIA,
+            "ALL_CITIES": sorted(geo.CITY_COORDS)}
 
 
 # ---------- căutare ----------
@@ -79,7 +87,7 @@ def run_search(a):
     q = a.get("q", "").strip()[:80]
     sort = a.get("sort") if a.get("sort") in ("rec", "soon", "price", "rate") else "rec"
 
-    relevance = INDEX.search(q) if q else None          # {id: 0..1}; doar profilurile care se potrivesc textului
+    relevance = search_engine.INDEX.search(q) if q else None          # {id: 0..1}; doar profilurile care se potrivesc textului
     rows = []
     for s in SPECIALISTS:
         if s.sec != sec or (dom and s.dom != dom) or (role and s.role != role) or (city and s.city != city) \
@@ -100,9 +108,38 @@ def run_search(a):
 
 @app.get("/")
 def home():
+    if request.args.get("skip"):
+        session["seen_quiz"] = True
+    elif not session.get("seen_quiz") and not request.args:
+        return redirect(url_for("quiz"))                # la prima vizită: testul de potrivire
     rows, roles, f = run_search(request.args)
     counts = {k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC}
     return render_template("search.html", rows=rows, roles=roles, cities=CITIES, f=f, counts=counts, view="cauta")
+
+
+# ---------- testul de potrivire ----------
+
+@app.route("/potrivire", methods=["GET", "POST"])
+def quiz():
+    session["seen_quiz"] = True
+    if request.method == "POST":
+        session["quiz"] = matching.parse(request.form)
+        return redirect(url_for("quiz_results"))
+    return render_template("quiz.html", a=session.get("quiz") or {}, view="potrivire")
+
+
+@app.get("/potrivire/rezultate")
+def quiz_results():
+    a = session.get("quiz")
+    if not a:
+        return redirect(url_for("quiz"))
+    res = matching.match(a)
+    params = [("sec", a["sec"]), ("dom", a["dom"]), ("city", a["city"] if a["city"] in CITIES else "")]
+    params += [("need", g) for g in a["goals"]]
+    if a["budget"]:
+        params.append(("max", a["budget"]))
+    return render_template("match.html", a=a, res=res, view="potrivire",
+                           search_url=url_for("home") + "?" + "&".join(f"{k}={v}" for k, v in params if v))
 
 
 # ---------- profil și programare ----------
@@ -199,9 +236,67 @@ def cancel(bid):
 @app.get("/specialisti")
 def pro():
     sch = store.get_schedule(owner())
+    me = store.get_pro(owner())
     return render_template("pro.html", sch=sch, total=store.weekly_slots(sch), docs=store.documents(owner()),
                            day_names=DAY_LONG, order=[1, 2, 3, 4, 5, 6, 0], view="specialisti",
-                           msg=request.args.get("msg"))
+                           msg=request.args.get("msg"), me=me, my_id=100000 + me["id"] if me else None,
+                           errors=[])
+
+
+def parse_pro(form) -> tuple[dict, list]:
+    """Validează formularul de înregistrare al specialistului."""
+    sec, _, dom = form.get("area", "").partition(":")
+    errors = []
+    if sec not in SEC or dom not in SEC.get(sec, {}).get("dom", {}):
+        errors.append("Alege sportul sau domeniul.")
+    name = " ".join(form.get("name", "").split())[:60]
+    if len(name.split()) < 2:
+        errors.append("Scrie numele complet (prenume și nume).")
+    city = geo.find_city(form.get("city", ""))
+    if not city:
+        errors.append("Alege un oraș din listă.")
+    price = form.get("price", "")
+    years = form.get("years", "")
+    p = {
+        "sec": sec if sec in SEC else "tr", "dom": dom, "name": name, "city": city or "",
+        "role": " ".join(form.get("role", "").split())[:60] or (f"Antrenor {dom.lower()}" if sec == "tr" else dom),
+        "price": int(price) if price.isdigit() and 30 <= int(price) <= 1000 else 0,
+        "years": int(years) if years.isdigit() and int(years) <= 60 else 0,
+        "needs": [n for n in form.getlist("needs") if n in NEEDS],
+        "levels": [x for x in form.getlist("levels") if x in LEVELS],
+        "ages": [x for x in form.getlist("ages") if x in AGES],
+        "style": form.get("style") if form.get("style") in STYLES else "",
+        "places": [x for x in form.getlist("places") if x in PLACES],
+        "formats": [x for x in form.getlist("formats") if x in FORMATS] or ["individual"],
+        "about": form.get("about", "").strip()[:600],
+    }
+    if not p["price"]:
+        errors.append("Prețul unei ședințe trebuie să fie între 30 și 1000 lei.")
+    for key, label in (("needs", "obiectiv"), ("levels", "nivel"), ("ages", "grupă de vârstă"), ("places", "loc")):
+        if not p[key]:
+            errors.append(f"Bifează cel puțin un {label}.")
+    if not p["style"]:
+        errors.append("Alege stilul tău de lucru.")
+    return p, errors
+
+
+@app.post("/specialisti/profil")
+def save_pro_profile():
+    p, errors = parse_pro(request.form)
+    if errors:
+        sch = store.get_schedule(owner())
+        me = store.get_pro(owner())
+        return render_template("pro.html", sch=sch, total=store.weekly_slots(sch), docs=store.documents(owner()),
+                               day_names=DAY_LONG, order=[1, 2, 3, 4, 5, 6, 0], view="specialisti", msg=None,
+                               me=dict(me or {}, **p), my_id=100000 + me["id"] if me else None, errors=errors), 400
+    p["schedule"] = store.get_schedule(owner())
+    row = store.save_pro(owner(), p)
+    s = data.upsert_registered(row)
+    search_engine.rebuild()
+    return redirect(url_for("profile", sid=s.id))
+
+
+# ---------- profil și programare ----------
 
 
 @app.post("/specialisti/program")
@@ -217,6 +312,10 @@ def save_schedule():
     sch["pause"] = int(form["pause"]) if form.get("pause") in ("0", "10", "15") else 15
     sch["quiet"] = form.get("quiet") == "1"
     store.save_schedule(owner(), sch)
+    me = store.get_pro(owner())
+    if me:                                              # profilul public folosește noul program
+        data.upsert_registered(store.save_pro(owner(), dict({k: v for k, v in me.items() if k not in ("id", "owner")},
+                                                             schedule=sch)))
     bad = [DAY_LONG[d] for d in range(7) if sch["days"][str(d)]["on"] and sch["days"][str(d)]["e"] <= sch["days"][str(d)]["s"]]
     msg = ("Ora de final trebuie să fie după ora de început: " + ", ".join(bad)) if bad else \
         "Program salvat. Programările se fac automat în intervalele tale."
@@ -304,7 +403,7 @@ def api_chat():
 @app.get("/tehnic")
 def tech():
     t0 = time.perf_counter()
-    sample = INDEX.search("kinetoterapet genunchi Iasi")         # cu o greșeală de scriere intenționată
+    sample = search_engine.INDEX.search("kinetoterapet genunchi Iasi")         # cu o greșeală de scriere intenționată
     search_ms = (time.perf_counter() - t0) * 1000
     examples = []
     for text in ["mă doare genunchiul când alerg", "vreau să slăbesc 5 kile", "am emoții mari la concursuri",
@@ -313,7 +412,7 @@ def tech():
         examples.append((text, nlu.INTENT_NAMES.get(label, "—"), round(p * 100)))
     return render_template(
         "tech.html", view="", search_ms=round(search_ms, 2), sample_hits=len(sample),
-        terms=len(INDEX.postings), avgdl=round(INDEX.avgdl, 1), docs=INDEX.n,
+        terms=len(search_engine.INDEX.postings), avgdl=round(search_engine.INDEX.avgdl, 1), docs=search_engine.INDEX.n,
         nb_vocab=len(nlu.MODEL.vocab), nb_acc=nlu.CV_ACCURACY, nb_phrases=nlu.MODEL.n_docs, examples=examples,
         cache=store._next_free_cached.cache_info(), cities=len(geo.CITY_COORDS), radius=geo.RADIUS_KM,
         voluntari=sorted(geo.nearby("Voluntari").items(), key=lambda x: x[1]), mean=round(ranking.GLOBAL_MEAN, 3),

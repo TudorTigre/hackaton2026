@@ -113,6 +113,30 @@ SPORTS = [
 ]
 
 
+# ---------- profilul de potrivire (ce declară specialistul la înregistrare) ----------
+LEVELS = {"incepator": "Începător", "intermediar": "Intermediar", "avansat": "Avansat", "competitie": "Competiție"}
+LEVEL_ORDER = list(LEVELS)
+LEVEL_PLURAL = {"incepator": "începători", "intermediar": "intermediari", "avansat": "avansați",
+                "competitie": "sportivi de competiție"}
+AGES = {"copii": "Copii (sub 12 ani)", "adolescenti": "Adolescenți (12–17 ani)", "adulti": "Adulți",
+        "seniori": "Seniori (60+)"}
+STYLES = {
+    "bland": ("Răbdător și încurajator", "Explică pe îndelete, laudă progresul, fără presiune."),
+    "exigent": ("Exigent și disciplinat", "Program strict, obiective clare, te împinge la limită."),
+    "distractiv": ("Energic și distractiv", "Jocuri, variație și atmosferă bună la fiecare ședință."),
+    "stiintific": ("Analitic, pe date", "Teste, măsurători și un plan ajustat după cifre."),
+}
+PLACES = {"sala": "Sală, bază sportivă sau cabinet", "aer_liber": "În aer liber", "domiciliu": "La domiciliul clientului",
+          "online": "Online"}
+TIMES = {"dimineata": ("Dimineața", "07–12"), "pranz": ("La prânz", "12–16"), "seara": ("Seara", "16–21"),
+         "weekend": ("În weekend", "sâm–dum")}
+TIME_HOURS = {"dimineata": set(range(7, 12)), "pranz": set(range(12, 16)), "seara": set(range(16, 22))}
+FORMATS = {"individual": "Individual", "grup": "În grup mic"}
+OUTDOOR = {"Fotbal", "Atletism", "Ciclism", "Schi", "Escaladă", "Tenis", "Padel", "Rugby", "Volei", "CrossFit"}
+HOME_OK = {"Fitness", "Yoga", "Pilates", "Box", "Kickboxing", "Kinetoterapie", "Masaj sportiv", "Fizioterapie"}
+ONLINE_OK = {"Psihologie sportivă", "Nutriție sportivă", "Yoga", "Fitness", "Pilates"}
+
+
 def rnd(n: float) -> float:
     """Număr pseudo-aleator stabil în [0, 1), același pentru același n."""
     x = math.sin(n * 12.9898 + 78.233) * 43758.5453
@@ -150,6 +174,23 @@ class Specialist:
     cur: list = field(default_factory=list)
     awd: list = field(default_factory=list)
     rv: list = field(default_factory=list)
+    levels: list = field(default_factory=list)
+    ages: list = field(default_factory=list)
+    style: str = "bland"
+    places: list = field(default_factory=list)
+    formats: list = field(default_factory=list)
+    about: str = ""
+    demo: bool = True                # False = specialist înregistrat prin formular
+    owner: str | None = None
+
+    @property
+    def times(self) -> list:
+        """Intervalele în care lucrează, deduse din programul real (nu declarate separat)."""
+        hours = set(range(self.start, self.end))
+        out = [k for k, hs in TIME_HOURS.items() if hours & hs and any(d in self.days for d in range(1, 6))]
+        if 0 in self.days or 6 in self.days:
+            out.append("weekend")
+        return out
 
     @property
     def initials(self) -> str:
@@ -157,14 +198,14 @@ class Specialist:
 
     @property
     def rank(self) -> float:
-        return -(self.ver * 2 + self.rate * math.log10(self.revs))
+        return -(self.ver * 2 + self.rate * math.log10(max(1, self.revs)))
 
 
 def _build() -> list:
     out, n = [], 0
     for sk in ("tr", "te"):
         for di, (dom, roles) in enumerate(SEC[sk]["dom"].items()):
-            for r in roles * 3:
+            for r in roles * 6:                     # 6 specialiști pe fiecare tip, ca oferta să fie mare
                 role, nd = r.split("|")
                 n += 1
                 a, b, c = rnd(n), rnd(n + .5), rnd(n + .7)
@@ -192,8 +233,43 @@ def _build() -> list:
                 s.cur = [(COURSES[(n + k * 5) % len(COURSES)], f"Curs acreditat, {8 + ((n + k) % 5) * 8} ore",
                           2026 - ((n + k) % years)) for k in range(2 + n % 2)]
                 s.rv = [REVIEWS[(n + k * 3) % len(REVIEWS)] for k in range(3)]
+                _match_profile(s, n)
                 out.append(s)
     return out
+
+
+def _match_profile(s, n) -> None:
+    """Profil de potrivire pentru specialiștii demo, dedus determinist din rol și obiective."""
+    nd, role = s.needs, norm(s.role)
+    kids_only = any(w in role for w in ("copii", "juniori", "pediatric"))
+    lv = set()
+    if "i" in nd or "c" in nd or rnd(n + .12) > .6:
+        lv.add("incepator")
+    if "p" in nd:
+        lv |= {"avansat", "competitie"}
+    if rnd(n + .11) > .3 or not lv:
+        lv.add("intermediar")
+    s.levels = [x for x in LEVEL_ORDER if x in lv]
+    if kids_only:
+        s.ages = ["copii", "adolescenti"]
+    else:
+        ages = {"adulti"}
+        if "c" in nd or rnd(n + .13) > .5:
+            ages.add("adolescenti")
+        if (s.sec == "te" or s.dom in ("Yoga", "Pilates", "Înot")) and rnd(n + .14) > .3:
+            ages.add("seniori")
+        s.ages = [a for a in AGES if a in ages]
+    s.style = list(STYLES)[math.floor(rnd(n + .21) * 4)]
+    pl = {"sala"}
+    if s.dom in OUTDOOR and rnd(n + .22) > .3:
+        pl.add("aer_liber")
+    if s.dom in HOME_OK and rnd(n + .23) > .5:
+        pl.add("domiciliu")
+    if s.dom in ONLINE_OK and (s.dom in ("Psihologie sportivă", "Nutriție sportivă") or rnd(n + .24) > .6):
+        pl.add("online")
+    s.places = [p for p in PLACES if p in pl]
+    s.formats = ["individual"] + (["grup"] if s.sec == "tr" and ("grup" in role or rnd(n + .25) > .55) else [])
+    s.about = f"{STYLES[s.style][1]} Lucrez cu {', '.join(LEVEL_PLURAL[x] for x in s.levels)}."
 
 
 SPECIALISTS = _build()
@@ -213,3 +289,23 @@ def search(sec="tr", dom="", needs=(), role="", city="", max_price=350, verified
            and all(n in s.needs for n in needs)
            and (not q or q in norm(f"{s.name} {s.role} {s.dom}"))]
     return res, sort
+
+
+def upsert_registered(row: dict) -> "Specialist":
+    """Adaugă sau actualizează un specialist înregistrat prin formular (date din SQLite)."""
+    sid = 100000 + row["id"]
+    sch = row["schedule"]
+    on = [int(d) for d, v in sch["days"].items() if v["on"] and v["e"] > v["s"]]
+    s = Specialist(
+        id=sid, sec=row["sec"], dom=row["dom"], role=row["role"], needs=row["needs"], name=row["name"],
+        city=row["city"], price=row["price"], rate=0.0, revs=0, years=row["years"], ver=False,
+        start=min((sch["days"][str(d)]["s"] for d in on), default=9),
+        end=max((sch["days"][str(d)]["e"] for d in on), default=17), days=on or [1, 2, 3, 4, 5],
+        levels=row["levels"], ages=row["ages"], style=row["style"], places=row["places"],
+        formats=row["formats"], about=row["about"], demo=False, owner=row["owner"])
+    if sid in BY_ID:
+        SPECIALISTS[SPECIALISTS.index(BY_ID[sid])] = s
+    else:
+        SPECIALISTS.append(s)
+    BY_ID[sid] = s
+    return s

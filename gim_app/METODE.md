@@ -19,6 +19,7 @@ Acest document explică fiecare metodă folosită în aplicație: ce face, de ce
 | 7 | Doi atleți iau aceeași oră simultan | **Index UNIC** în SQLite + tranzacție | `store.py` | garantat de baza de date |
 | 8 | Abuz, atacuri web | **CSRF**, **token bucket**, **CSP** fără JavaScript | `security.py` | O(1) pe cerere |
 | 9 | Diplome false sau furate | **Magic bytes** + amprentă **SHA-256** | `store.py` | O(mărimea fișierului) |
+| 10 | Ce antrenor mi se potrivește? | **Analiză multi-criteriu (sumă ponderată)** + filtre obligatorii + top-K cu heap | `matching.py` | O(n log K) |
 
 Rezultatele se văd live pe pagina **`/tehnic`** din aplicație.
 
@@ -79,7 +80,7 @@ Folosită pentru sporturi („handbl” → Handbal), orașe („Timisora” →
 
 ## 3. Căutare: index inversat + BM25
 
-**Indexul inversat.** Pentru fiecare cuvânt ținem lista profilurilor care îl conțin, cu numărul de apariții. O căutare citește doar listele cuvintelor din interogare, nu toate cele 270 de profiluri. Așa funcționează Google și orice motor de căutare.
+**Indexul inversat.** Pentru fiecare cuvânt ținem lista profilurilor care îl conțin, cu numărul de apariții. O căutare citește doar listele cuvintelor din interogare, nu toate cele 540 de profiluri. Așa funcționează Google și orice motor de căutare.
 
 **Scorul BM25.** E formula standard din Elasticsearch, Lucene și Solr:
 
@@ -91,7 +92,7 @@ IDF(cuvânt) = ln( (N − df + 0,5) / (df + 0,5) + 1 )
 Ce înseamnă fiecare termen:
 - **tf** = de câte ori apare cuvântul în profil;
 - **df** = în câte profiluri apare;
-- **N** = numărul de profiluri, 270.
+- **N** = numărul de profiluri, 540.
 
 Ce face formula:
 - un cuvânt rar, cum e „portar”, contează mai mult decât unul comun, cum e „antrenor” (IDF);
@@ -146,7 +147,7 @@ Cardul arată „Potrivire 87%” și **de ce**, de exemplu „profil verificat,
 
 ## 6. Cache LRU pentru „primul loc liber”
 
-Pagina de căutare afișează pentru fiecare specialist primul loc liber. Fără cache, asta ar însemna 216 interogări în baza de date la fiecare încărcare.
+Pagina de căutare afișează pentru fiecare specialist primul loc liber. Fără cache, asta ar însemna sute de interogări în baza de date la fiecare încărcare.
 
 **Metoda:** `functools.lru_cache`. Cache-ul ține rezultatele cele mai recente și îl aruncă pe cel nefolosit de cel mai mult timp când se umple. Cheia cache-ului conține trei lucruri:
 - id-ul specialistului;
@@ -181,7 +182,63 @@ Verificarea „ora e liberă?” urmată de „salvez programarea” are o probl
 - **Amprenta SHA-256.** E un „număr de identitate” de 64 de caractere, calculat din conținutul fișierului. Același fișier dă mereu aceeași amprentă, iar o singură literă schimbată dă una complet diferită. Dacă aceeași diplomă e încărcată de **două conturi diferite**, a doua e marcată automat „Semnalat: același fișier există pe alt cont”. E un semn clar de fraudă, prins fără ca un om să compare documentele.
 - **Limită de 10 MB** pe fișier, impusă de server.
 
-## 10. Arhitectura
+## 10. Testul de potrivire: analiză multi-criteriu
+
+**Problema.** La prima vizită, atletul răspunde la 11 întrebări:
+- ce caută (antrenor sau terapeut) și ce sport;
+- obiectivele și pentru cine sunt ședințele (adult, copil, adolescent, senior);
+- nivelul și stilul de antrenor preferat;
+- când poate, unde vrea ședințele, individual sau în grup;
+- orașul și bugetul;
+- ce contează cel mai mult pentru el.
+
+Fiecare specialist a declarat la înregistrare, în formularul din „Sunt specialist”, cu ce obiective, niveluri și vârste lucrează, stilul lui, unde ține ședințele și formatul. Trebuie să le potrivim și să explicăm de ce.
+
+**Metoda: MCDA, modelul sumei ponderate** (*Multi-Criteria Decision Analysis*). E metoda folosită în decizii cu mai multe criterii, de la alegerea unui furnizor la clasamentele de universități. Calculul are patru pași.
+
+**1. Filtre obligatorii.** Sunt ieftine de verificat și elimină majoritatea candidaților înainte de orice calcul:
+- secțiunea și sportul ales;
+- zona: rază de 35 km, cu haversine; un oraș necunoscut dă zero rezultate, nu rezultate din altă parte;
+- **grupa de vârstă**: un copil de 8 ani nu primește un antrenor care lucrează doar cu adulți. E o regulă de siguranță, nu o preferință;
+- prețul: cel mult 30% peste buget.
+
+**2. O similaritate între 0 și 1 pentru fiecare criteriu.** Fiecare criteriu are formula potrivită tipului lui de date:
+
+| Criteriu | Formula | De ce așa |
+|---|---|---|
+| Obiective, locuri | acoperire: \|A ∩ S\| / \|A\| | contează ce vrea atletul, nu tot ce oferă specialistul |
+| Nivel | ordinal: exact = 1, un nivel distanță = 0,5, mai departe = 0 | nivelurile au o ordine: „avansat” e mai aproape de „competiție” decât de „începător” |
+| Stil | matrice de compatibilitate (același = 1, înrudite = 0,6, opuse = 0,15) | „răbdător” și „distractiv” se potrivesc parțial; „răbdător” și „exigent” nu |
+| Program | suprapunerea **pe ore** între intervalele atletului și programul **real** al specialistului | nu ce declară, ci orele în care chiar lucrează |
+| Preț | 1 în buget, apoi scade liniar până la 0 la +30% | o diferență mică de preț nu elimină pe nimeni |
+| Distanță | 1 − km / 35 | mai aproape = mai bine |
+| Note și verificare | scorul de recomandare (medie bayesiană, profil verificat, loc liber curând) | refolosit din secțiunea 5 |
+
+**3. Ponderi personalizate.** Fiecare criteriu are o pondere implicită: obiectivele 3, nivelul, stilul, programul și calitatea câte 2, celelalte 1–1,5. Criteriile alese de atlet la „ce contează cel mai mult” primesc **pondere dublă**. Apoi ponderile se **normalizează**, ca să însumeze 1:
+
+```
+potrivire = Σ  wᵢ · simᵢ        cu  Σ wᵢ = 1
+```
+
+**4. Top-K eficient.** Păstrăm doar primii 5 cu `heapq.nlargest`, o grămadă (heap) de mărime K. Costul e O(n log K), nu O(n log n) ca la o sortare completă.
+
+**Explicabilitate.** Pentru fiecare rezultat afișăm:
+- cele două criterii cu cea mai mare **contribuție** (wᵢ · simᵢ) ca motive, de exemplu „lucrează exact pe obiectivele tale, stil exigent și disciplinat”;
+- criteriul cel mai slab, cinstit, ca „De știut”, de exemplu „programul se suprapune doar parțial cu orele tale”;
+- tabelul „Cum am calculat”, cu bara fiecărui criteriu și ponderea lui.
+
+Atletul vede exact de unde vine procentul.
+
+**De ce nu un model învățat (machine learning) pentru potrivire?** La început nu avem date despre ce programări au mers bine: e problema *cold start*. Suma ponderată merge din prima zi și e complet transparentă. După lansare, programările finalizate și recenziile pot fi folosite ca să **învățăm ponderile**, de exemplu cu regresie logistică. Codul e deja împărțit pe criterii, deci schimbarea e mică.
+
+**Înregistrarea specialiștilor.** Formularul validează toate câmpurile pe server și salvează profilul în SQLite. Specialistul nou apare imediat:
+- în căutare, pentru că indexul BM25 se reconstruiește în aproximativ 10 ms;
+- în testul de potrivire;
+- cu eticheta „Nou pe GIM”, fiindcă nu are încă recenzii.
+
+Media bayesiană îi dă nota medie a platformei până primește recenzii reale, deci nu e nici penalizat, nici favorizat. Programul de lucru, setat o singură dată, e folosit atât pentru orele libere, cât și pentru criteriul „Program”.
+
+## 11. Arhitectura
 
 ```mermaid
 flowchart LR
@@ -195,6 +252,9 @@ flowchart LR
   F --> R[ranking.py<br/>scor bayesian]
   F --> ST[store.py<br/>SQLite + cache LRU]
   F --> SEC[security.py<br/>CSRF, token bucket, CSP]
+  F --> MA[matching.py<br/>MCDA + top-K]
+  MA --> G
+  MA --> R
 ```
 
 Fiecare fișier are o singură responsabilitate și poate fi testat separat. Avem și un **API JSON**, cu aceleași funcții ca site-ul, gata pentru o aplicație de telefon:
@@ -202,24 +262,28 @@ Fiecare fișier are o singură responsabilitate și poate fi testat separat. Ave
 - `GET /api/specialisti/<id>/sloturi?zi=...`;
 - `POST /api/asistent`.
 
-## 11. Teste
+## 12. Teste
 
-Rulați testele cu `python tests/test_app.py`. Sunt 15 teste, care verifică:
+Rulați testele cu `python tests/test_app.py`. Sunt 18 teste, care verifică:
 - distanța de editare, BM25 cu greșeli de scriere, Naive Bayes și acuratețea lui, haversine, media bayesiană;
 - conversații complete cu asistentul: sport inexistent în zonă, oraș necunoscut, Voluntari → București, semne grave;
 - token bucket, magic bytes și SHA-256 (duplicat pe alt cont);
+- testul de potrivire: filtrele obligatorii (copii, oraș necunoscut, rază), ponderile, ordinea rezultatelor;
+- înregistrarea unui specialist nou și faptul că iese primul când atletul are exact preferințele lui;
 - toate paginile, o programare, blocarea dublei rezervări, invalidarea cache-ului, API-ul și CSRF.
 
 ---
 
-## Demonstrația de 3 minute pentru juriu
+## Demonstrația de 4 minute pentru juriu
 
-1. **Căutare cu greșeală:** scrieți „portar fotbl” în căutare. Apar antrenorii de portari cu „Potrivire 97%” și motivul. *„Aici rulează BM25, formula din Elasticsearch, scrisă de noi, plus Damerau–Levenshtein pentru greșeli.”*
-2. **Asistent cu text liber:** scrieți „vreau să mă apuc de fitness, sunt din Voluntari”. Asistentul afișează „Am înțeles: … · Naive Bayes”. După două întrebări arată antrenori din București, la 9 km. *„Clasificator antrenat de noi, plus haversine pentru zonă.”*
-3. **Siguranță:** scrieți „mă doare genunchiul”, apoi alegeți „Da, am cel puțin unul”. Asistentul trimite la medic și 112, nu la un specialist.
-4. **Zonă fără ofertă:** scrieți „badminton în Cluj”. Răspunsul e „Momentan nu există antrenori de badminton în Cluj-Napoca…”. Nu inventează rezultate.
-5. **Programare dublă:** rezervați o oră, apoi încercați aceeași oră din alt browser. Apare „Ora tocmai a fost ocupată”. *„Index unic în baza de date: corect chiar și la cereri simultane.”*
-6. **Pagina `/tehnic`:** acuratețea modelului, timpul unei căutări (sub 1 ms), cache-ul, distanțele.
+1. **Testul de potrivire:** deschideți site-ul pentru prima dată, deci apare testul. Alegeți Tenis, Performanță, Avansat, stil „Exigent”, seara, București, iar la „ce contează” bifați stilul. Rezultatele au cercul de potrivire, motivele, „De știut” și tabelul „Cum am calculat”. *„Analiză multi-criteriu cu ponderi personalizate și filtre de siguranță: un copil nu primește niciodată un antrenor doar pentru adulți.”*
+2. **Specialist nou:** în „Sunt specialist”, creați un profil, apoi refaceți testul cu preferințele lui. Profilul nou iese primul, cu „Nou pe GIM”.
+3. **Căutare cu greșeală:** scrieți „portar fotbl” în căutare. Apar antrenorii de portari, cu procentul de potrivire și motivul. *„Aici rulează BM25, formula din Elasticsearch, scrisă de noi, plus Damerau–Levenshtein pentru greșeli.”*
+4. **Asistent cu text liber:** scrieți „vreau să mă apuc de fitness, sunt din Voluntari”. Asistentul afișează „Am înțeles: … · Naive Bayes”. După două întrebări arată antrenori din București, la 9 km. *„Clasificator antrenat de noi, plus haversine pentru zonă.”*
+5. **Siguranță:** scrieți „mă doare genunchiul”, apoi alegeți „Da, am cel puțin unul”. Asistentul trimite la medic și 112, nu la un specialist.
+6. **Zonă fără ofertă:** scrieți „badminton în Cluj”. Răspunsul e „Momentan nu există antrenori de badminton în Cluj-Napoca…”. Nu inventează rezultate.
+7. **Programare dublă:** rezervați o oră, apoi încercați aceeași oră din alt browser. Apare „Ora tocmai a fost ocupată”. *„Index unic în baza de date: corect chiar și la cereri simultane.”*
+8. **Pagina `/tehnic`:** acuratețea modelului, timpul unei căutări (sub 1 ms), cache-ul, distanțele.
 
 ## Întrebări probabile de la juriu
 
@@ -234,6 +298,9 @@ O căutare BM25 citește doar listele cuvintelor din interogare, nu toți specia
 
 **Cum verificați diplomele de fapt?**
 În aplicație facem verificarea automată: tipul real al fișierului și amprenta SHA-256 pentru duplicate. Verificarea finală o face un om, la instituția emitentă și în registrele publice ale colegiilor profesionale. Procesul complet e descris în specificația funcțională.
+
+**Cum ați ales ponderile din testul de potrivire?**
+Am pornit de la ce contează pentru un atlet: obiectivele au cea mai mare pondere, apoi nivelul, stilul, programul și calitatea. Atletul își poate dubla singur criteriile importante pentru el. Toate ponderile sunt într-un singur loc (`CRITERIA` din `matching.py`) și se văd în tabelul „Cum am calculat”. Pe termen lung le învățăm din programările care au mers bine.
 
 **Cum câștigați bani?**
 Doar din abonamentul specialistului. Nu luăm comision, iar atletul plătește ședința direct trainerului. Abonamentul nu influențează ordinea în recomandări, ceea ce păstrează încrederea atleților.

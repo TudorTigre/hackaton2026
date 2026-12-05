@@ -4,7 +4,8 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import store
 store.DB_PATH = Path(tempfile.mkdtemp()) / "test.db"
-import assistant, geo, nlu, ranking, security
+import assistant, data, geo, matching, nlu, ranking, security
+from werkzeug.datastructures import MultiDict
 from app import app
 from data import SPECIALISTS
 from search_engine import INDEX
@@ -21,8 +22,8 @@ def talk(*msgs):
 
 
 def test_data():
-    assert len([s for s in SPECIALISTS if s.sec == "tr"]) == 216
-    assert len([s for s in SPECIALISTS if s.sec == "te"]) == 54
+    assert len([s for s in SPECIALISTS if s.sec == "tr"]) == 432
+    assert len([s for s in SPECIALISTS if s.sec == "te"]) == 108
 
 
 def test_damerau():
@@ -93,6 +94,8 @@ def test_file_kind_and_hash():
 
 def test_pages_and_booking():
     c = app.test_client()
+    assert c.get("/").status_code == 302                    # prima vizită → testul de potrivire
+    assert c.get("/potrivire").status_code == 200
     for url in ["/", "/?sec=te&dom=Kinetoterapie&city=Iași", "/?q=portar+fotbl", "/tehnic", "/specialisti",
                 "/api/specialisti?q=kineto", "/api/specialisti/1/sloturi"]:
         assert c.get(url).status_code == 200, url
@@ -112,6 +115,49 @@ def test_pages_and_booking():
     up = c.post("/specialisti/documente", data={"doc": (io.BytesIO(b"%PDF-1.4 test"), "diploma.pdf")},
                 content_type="multipart/form-data")
     assert up.status_code == 302
+
+
+def answers(**kw):
+    kw = {"area": "tr:", "who": "adult", **kw}
+    return matching.parse(MultiDict([(k, v) for k, vs in kw.items() for v in (vs if isinstance(vs, list) else [vs])]))
+
+
+def test_matching_hard_filters():
+    kids = matching.match(answers(who="copil"))
+    assert kids["results"] and all("copii" in r["s"].ages for r in kids["results"])
+    assert matching.match(answers(city="Zalău"))["results"] == []           # oraș necunoscut: nimic inventat
+    near = matching.match(answers(area="tr:Fitness", city="Voluntari"))
+    assert all(r["s"].city == "București" and r["dist"] < 35 for r in near["results"])
+
+
+def test_matching_scores_and_weights():
+    w = matching.weights(["price"])
+    assert abs(sum(w.values()) - 1) < 1e-9 and w["price"] > matching.weights([])["price"]
+    assert matching.style_sim("bland", "bland") == 1 and matching.style_sim("bland", "exigent") < .5
+    assert matching.level_sim("avansat", ["incepator"]) == 0 and matching.level_sim("intermediar", ["incepator"]) == .5
+    r = matching.match(answers(area="tr:Tenis", style="exigent", goals=["p"], level="competitie"))["results"]
+    assert r == sorted(r, key=lambda x: -x["total"]) and r[0]["reasons"]
+
+
+def test_registration_and_match():
+    c = app.test_client()
+    form = {"name": "Ana Testescu", "area": "tr:Badminton"}
+    assert c.post("/specialisti/profil", data=form).status_code == 400      # sport inexistent + câmpuri lipsă
+    form = {"name": "Ana Testescu", "area": "tr:Padel", "role": "Antrenor padel", "city": "Iasi", "price": "120",
+            "years": "4", "needs": ["i", "s"], "levels": ["incepator"], "ages": ["adulti"], "style": "distractiv",
+            "places": ["sala", "aer_liber"], "formats": ["individual", "grup"], "about": "Padel pentru începători."}
+    r = c.post("/specialisti/profil", data=form)
+    assert r.status_code == 302
+    sid = int(r.location.rsplit("/", 1)[1])
+    s = data.BY_ID[sid]
+    assert s.city == "Iași" and not s.demo and s.revs == 0
+    page = c.get(f"/specialist/{sid}").get_data(as_text=True)
+    assert "Nou" in page and "Energic și distractiv" in page
+    best = matching.match(answers(area="tr:Padel", city="Iași", style="distractiv", level="incepator",
+                                  goals=["i", "s"], places=["aer_liber"], format="grup"))["results"]
+    assert best and best[0]["s"].id == sid                               # se potrivește perfect → primul
+    assert c.post("/potrivire", data={"area": "tr:Padel", "city": "Iași", "style": "distractiv"}).status_code == 302
+    assert "Ana Testescu" in c.get("/potrivire/rezultate").get_data(as_text=True)
 
 
 def test_csrf():

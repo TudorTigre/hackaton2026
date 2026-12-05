@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_card.html" import badge with context %}
+{% block title %}Antrenorii potriviți — GIM{% endblock %}
+{% block sec %}{{ a.sec }}{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap">
+ <h1>{{ 'Cei mai potriviți pentru tine' if res.results else 'Nu am găsit pe nimeni potrivit' }}</h1>
+ <p class="lead">
+  {% if res.results %}{% set n = res.considered %}Am comparat {{ ('un singur ' ~ SEC[a.sec].one) if n == 1 else (n ~ ' ' ~ SEC[a.sec].many) }} care {{ 'îndeplinește' if n == 1 else 'îndeplinesc' }} condițiile obligatorii{% if a.city %} (în zona {{ a.city }}, pe 35 km){% endif %} cu răspunsurile tale{% if res.results|length > 1 %}. Iată primii {{ res.results|length }}{% endif %}.
+  {% elif a.city_raw and not a.city %}Momentan nu există {{ SEC[a.sec].many }}{% if a.dom %} de {{ a.dom|lower }}{% endif %} în {{ a.city_raw }}.
+  {% elif a.city %}Momentan nu există {{ SEC[a.sec].many }}{% if a.dom %} de {{ a.dom|lower }}{% endif %} în {{ a.city }} sau la cel mult 35 km care să lucreze cu {{ {'copil':'copii','adolescent':'adolescenți','senior':'seniori'}.get(a.who, 'adulți') }}{% if a.budget %} în bugetul tău{% endif %}.
+  {% else %}Niciun specialist nu îndeplinește toate condițiile obligatorii. Încearcă alt sport sau un buget mai mare.{% endif %}
+ </p>
+ <div class="mres">
+ {% for r in res.results %}{% set s = r.s %}
+  <article class="mcard">
+   <div class="mtop">
+    <div class="av">{{ s.initials }}</div>
+    <div><h3><a href="{{ url_for('profile', sid=s.id) }}">{{ s.name }}</a>{% if s.ver %}{{ badge() }}{% endif %}</h3>
+     <p class="role">{{ s.role }} · {{ s.city }}{% if r.dist is not none and r.dist >= 1 %} ({{ r.dist|round|int }} km){% endif %} · {{ s.price }} lei/ședință</p>
+     <p class="why">De ce: {{ r.reasons|join(', ') }}.</p>
+     {% if r.weak %}<p class="weak">De știut: {{ r.weak }}.</p>{% endif %}</div>
+    <div class="ring" style="--p:{{ r.pct }}"><b>{{ r.pct }}%</b><span>potrivire</span></div>
+   </div>
+   <details class="brk"><summary>Cum am calculat</summary>
+    <table class="tt">{% for k, v in r.sims.items() %}<tr><td>{{ CRITERIA[k][0] }}</td><td style="width:45%"><div class="bar"><i style="width:{{ (v*100)|round|int }}%"></i></div></td><td class="num">{{ (v*100)|round|int }}%</td><td class="num" style="color:var(--mu)">× {{ (res.weights[k]*100)|round(1) }}%</td></tr>{% endfor %}
+     <tr><td><b>Potrivire</b></td><td></td><td class="num"><b>{{ r.pct }}%</b></td><td class="num" style="color:var(--mu)">sumă ponderată</td></tr></table>
+   </details>
+   <div class="mact"><span class="nx">{{ 'Liber: ' ~ r.nf.label if r.nf else 'Complet 2 săptămâni' }}</span><a class="btn" href="{{ url_for('book', sid=s.id) }}">Programează-te</a></div>
+  </article>
+ {% endfor %}
+ </div>
+ <div class="qa"><a class="btn gh" href="{{ url_for('quiz') }}">Modifică răspunsurile</a>{% if res.results %}<a class="chip" href="{{ search_url }}">Vezi toți în căutare</a>{% endif %}<a class="chip" href="{{ url_for('chat') }}">Întreabă asistentul</a></div>
+</div></main>
+{% endblock %}

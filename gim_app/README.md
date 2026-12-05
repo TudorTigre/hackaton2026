@@ -19,7 +19,8 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | Fișier | Ce face |
 | --- | --- |
 | `app.py` | Paginile (rutele Flask), API-ul JSON și pagina `/tehnic` pentru juriu |
-| `data.py` | Sporturi, tipuri de specialiști și cei 270 de specialiști fictivi (216 traineri, 54 terapeuți) |
+| `data.py` | Sporturi, tipuri de specialiști, profilul de potrivire și cei 540 de specialiști fictivi (432 traineri, 108 terapeuți) |
+| `matching.py` | Testul de potrivire: filtre obligatorii + analiză multi-criteriu (sumă ponderată) + explicații |
 | `nlu.py` | Clasificatorul Naive Bayes (161 de fraze de antrenament) și recunoașterea sporturilor cu greșeli de scriere |
 | `assistant.py` | Conversația asistentului: întrebări, semne de alarmă, redirecționare doar în zona atletului |
 | `search_engine.py` | Index inversat + BM25 pentru căutarea după text |
@@ -29,11 +30,13 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 | `store.py` | SQLite (programări, documente, program, conversații), cache LRU, verificarea fișierelor (magic bytes, SHA-256) |
 | `security.py` | CSRF, token bucket, antete de securitate (CSP fără JavaScript) |
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
-| `tests/test_app.py` | 15 teste |
+| `tests/test_app.py` | 18 teste |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
 ## Ce face
 
+- **Testul de potrivire** la prima vizită: 11 întrebări → cei mai potriviți 5 specialiști, cu procent, motive și calculul detaliat.
+- **Înregistrarea specialiștilor** (în „Sunt specialist”): obiective, niveluri, vârste, stil, locuri, format; profilul apare imediat în căutare și în test.
 - **Căutare** cu filtre (sport, obiectiv, tip de specialist, oraș, buget, verificați, ordine).
 - **Profil** cu diplome, cursuri, premii (cu statusul verificării) și recenzii.
 - **Programare**: serviciu → zi → oră liberă → nume. Aceeași oră nu poate fi rezervată de două ori (index unic în SQLite).
