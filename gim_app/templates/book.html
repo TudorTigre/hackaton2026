@@ -4,7 +4,7 @@
 {% block body %}
 <main class="wrap">
  <a class="back" href="{{ url_for('profile', sid=s.id) }}">‹ Profilul lui {{ s.name }}</a>
- <form class="panel" method="post" action="{{ url_for('book', sid=s.id, zi=day, ora=hour) }}">
+ <form class="panel" method="post" action="{{ url_for('book', sid=s.id, zi=day, ora=hour) }}">{{ csrf_field() }}
   <div class="ph"><div class="av">{{ s.initials }}</div><div><h2>Programare la {{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.city }}</div></div></div>
   <div class="sc">
    {% if error %}<div class="flash err">{{ error }}</div>{% endif %}

@@ -238,3 +238,7 @@ span.slot{text-decoration:line-through;color:var(--mu);background:var(--sf);bord
 .flash.err{background:color-mix(in srgb,#d93025 10%,var(--bg));border-color:#d93025}
 .fab{text-decoration:none}
 .nav a{text-decoration:none}
+.why{margin:6px 0 0;font-size:13px;color:var(--te);font-weight:600}
+.mt{font-size:12.5px;font-weight:700;color:var(--te);background:color-mix(in srgb,var(--te) 12%,transparent);border-radius:8px;padding:2px 8px}
+.tt td,.tt th{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}.tt{border-collapse:collapse;width:100%;font-size:15px}.tt th{color:var(--mu);font-size:13px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}

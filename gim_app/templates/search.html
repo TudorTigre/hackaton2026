@@ -22,7 +22,7 @@
  <div class="grid">
   <form class="flt" method="get" action="{{ url_for('home') }}">
    <input type="hidden" name="sec" value="{{ f.sec }}"><input type="hidden" name="dom" value="{{ f.dom }}">
-   <div><label for="q">Caută</label><input type="search" id="q" name="q" value="{{ f.q }}" placeholder="Nume sau specializare"></div>
+   <div><label for="q">Caută</label><input type="search" id="q" name="q" value="{{ f.q }}" placeholder="ex. kinetoterapeut genunchi"></div>
    <div><span class="lb">Ce urmărești?</span><div class="needs">
     {% for k, v in NEEDS.items() %}<label class="chip"><input type="checkbox" name="need" value="{{ k }}"{{ ' checked' if k in f.needs }}>{{ v }}</label>{% endfor %}
    </div></div>
@@ -37,11 +37,11 @@
   <section>
    <div class="rh"><h2>{{ rows|length }} {{ SEC[f.sec].one if rows|length==1 else SEC[f.sec].many }}{% if f.dom %} · {{ f.dom }}{% endif %}{% if f.city %} · {{ f.city }}{% endif %}</h2></div>
    <div id="list">
-    {% for s, nf in rows %}{{ card(s, nf) }}{% else %}
+    {% for r in rows %}{{ card(r.s, r.nf, r.score, r.why) }}{% else %}
     <div class="empty"><b>Momentan nu există {{ SEC[f.sec].many }} pentru filtrele alese{% if f.city %} în {{ f.city }}{% endif %}.</b><br>Încearcă alt oraș, un buget mai mare sau mai puține obiective.</div>
     {% endfor %}
    </div>
-   <p style="font-size:13px;color:var(--mu);margin-top:18px">Specialiștii, diplomele și recenziile din acest prototip sunt fictive, folosite ca date demonstrative.</p>
+   <p style="font-size:13px;color:var(--mu);margin-top:18px">Specialiștii, diplomele și recenziile din acest prototip sunt fictive, folosite ca date demonstrative. <a href="{{ url_for('tech') }}">Cum funcționează căutarea și asistentul</a></p>
   </section>
  </div>
 </div>

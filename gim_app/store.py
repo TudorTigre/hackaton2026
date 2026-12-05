@@ -1,12 +1,14 @@
 """Salvare în SQLite (programări, documente, program de lucru, conversații)
 și calculul orelor libere ale fiecărui specialist."""
+import hashlib
 import json
 import sqlite3
+from functools import lru_cache
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from data import DAY_SHORT, MONTHS, Specialist, rnd
+from data import BY_ID, DAY_SHORT, MONTHS, Specialist, rnd
 
 TZ = ZoneInfo("Europe/Bucharest")
 DB_PATH = Path(__file__).with_name("gim.db")
@@ -30,11 +32,17 @@ def init_db() -> None:
         CREATE UNIQUE INDEX IF NOT EXISTS one_per_slot ON bookings(sid, day, hour);
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, title TEXT NOT NULL,
-            status TEXT NOT NULL, created TEXT NOT NULL
+            status TEXT NOT NULL, created TEXT NOT NULL, sha256 TEXT, kind TEXT
         );
+
         CREATE TABLE IF NOT EXISTS schedules (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS chats (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
         """)
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(documents)")}
+        for col in ("sha256", "kind"):                      # migrare pentru baze create de versiunea veche
+            if col not in cols:
+                con.execute(f"ALTER TABLE documents ADD COLUMN {col} TEXT")
+        con.execute("CREATE INDEX IF NOT EXISTS doc_hash ON documents(sha256)")
 
 
 def now() -> datetime:
@@ -76,7 +84,19 @@ def slots(s: Specialist, i: int, booked: set | None = None):
     return out
 
 
+_version = [0]          # crește la fiecare programare sau anulare → invalidează cache-ul
+
+
 def next_free(s: Specialist):
+    """Primul loc liber din următoarele 14 zile. Rezultatul e ținut în cache până se schimbă ceva:
+    o programare nouă, o anulare sau trecerea la ora următoare (cheia conține ora curentă)."""
+    t = now()
+    return _next_free_cached(s.id, t.date().isoformat(), t.hour, _version[0])
+
+
+@lru_cache(maxsize=8192)
+def _next_free_cached(sid, _day, _hour, _ver):
+    s = BY_ID[sid]
     booked = booked_slots(s.id)
     for i in range(14):
         sl = slots(s, i, booked)
@@ -97,6 +117,7 @@ def create_booking(owner, s: Specialist, i, h, service, price, name) -> int | No
             cur = con.execute(
                 "INSERT INTO bookings(owner,sid,day,hour,service,price,name,created) VALUES(?,?,?,?,?,?,?,?)",
                 (owner, s.id, d, h, service, price, name, now().isoformat()))
+            _version[0] += 1
             return cur.lastrowid
     except sqlite3.IntegrityError:
         return None                  # altcineva a luat ora între timp
@@ -117,6 +138,7 @@ def get_booking(owner, bid):
 def cancel_booking(owner, bid) -> None:
     with db() as con:
         con.execute("DELETE FROM bookings WHERE owner=? AND id=?", (owner, bid))
+    _version[0] += 1
 
 
 # ---------- panoul specialistului ----------
@@ -153,10 +175,32 @@ def documents(owner):
     return DEMO_DOCS + [(r["title"], r["status"]) for r in rows]
 
 
-def add_document(owner, title) -> None:
+# Primii octeți ai fișierului („magic bytes”) spun tipul real, indiferent de extensie.
+SIGNATURES = {b"%PDF-": "PDF", b"\x89PNG\r\n\x1a\n": "PNG", b"\xff\xd8\xff": "JPEG"}
+
+
+def file_kind(head: bytes):
+    return next((k for sig, k in SIGNATURES.items() if head.startswith(sig)), None)
+
+
+def add_document(owner, title, content: bytes) -> str:
+    """Verifică și salvează un document. Întoarce statusul afișat specialistului.
+
+    - tipul e citit din conținut, nu din extensie (un .exe redenumit .pdf e respins);
+    - amprenta SHA-256 detectează aceeași diplomă încărcată de două conturi diferite (posibilă fraudă).
+    """
+    kind = file_kind(content[:16])
+    if not kind:
+        return "Respins: fișierul nu e PDF, PNG sau JPEG"
+    digest = hashlib.sha256(content).hexdigest()
     with db() as con:
-        con.execute("INSERT INTO documents(owner,title,status,created) VALUES(?,?,?,?)",
-                    (owner, title, "În verificare · ~48 h", now().isoformat()))
+        other = con.execute("SELECT owner FROM documents WHERE sha256=?", (digest,)).fetchall()
+        if any(r["owner"] == owner for r in other):
+            return "Deja încărcat"
+        status = "Semnalat: același fișier există pe alt cont" if other else "În verificare · ~48 h"
+        con.execute("INSERT INTO documents(owner,title,status,created,sha256,kind) VALUES(?,?,?,?,?,?)",
+                    (owner, title, status, now().isoformat(), digest, kind))
+    return status
 
 
 # ---------- conversațiile asistentului ----------

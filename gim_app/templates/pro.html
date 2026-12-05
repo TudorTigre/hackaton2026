@@ -13,11 +13,12 @@
     <li class="c"><i>3</i><div><b>Premii și rezultate</b><span>Verificate în rezultate oficiale · în curs</span></div></li>
     <li><i>4</i><div><b>Insigna „Verificat”</b><span>Apare pe profil și te urcă în căutări</span></div></li>
    </ol>
-   <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" style="display:grid;gap:8px">
+   <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" style="display:grid;gap:8px">{{ csrf_field() }}
     <input type="file" name="doc" multiple accept=".pdf,.jpg,.jpeg,.png" class="inp" style="padding:10px">
     <button class="btn" type="submit">＋ Trimite la verificare</button>
+    <p style="font-size:13px;color:var(--mu);margin:0">Verificăm tipul real al fișierului și amprenta lui SHA-256: aceeași diplomă pe două conturi e semnalată automat.</p>
    </form>
-   <ul class="docs">{% for t, st in docs %}<li><span>{{ t }}</span><em style="color:{{ 'var(--te)' if st=='Verificat' else 'var(--mu)' }}">{{ ('✓ ' ~ st) if st=='Verificat' else st }}</em></li>{% endfor %}</ul>
+   <ul class="docs">{% for t, st in docs %}<li><span>{{ t }}</span><em style="color:{{ 'var(--te)' if st=='Verificat' else '#d93025' if st.startswith(('Respins','Semnalat')) else 'var(--mu)' }}">{{ ('✓ ' ~ st) if st=='Verificat' else st }}</em></li>{% endfor %}</ul>
   </div>
   <div class="box">
    <h2>Clienți noi, fără promovare</h2><p>Ultimele 30 de zile (date demonstrative).</p>
@@ -27,7 +28,7 @@
    <div class="bk" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ p[0] }}</span><b style="font-size:19px">{{ p[1] }}</b></div><div><h3>{{ p[2] }}</h3><p>{{ p[3] }}</p><span class="ok">✓ Programat automat</span></div></div>
    {% endfor %}
   </div>
-  <form class="box wide" id="program" method="post" action="{{ url_for('save_schedule') }}">
+  <form class="box wide" id="program" method="post" action="{{ url_for('save_schedule') }}">{{ csrf_field() }}
    <h2>Programul tău de lucru</h2><p>Îl setezi o singură dată. Clienții văd doar orele libere și se programează singuri.</p>
    <div class="sch">
     {% for d in order %}{% set r = sch.days[d|string] %}

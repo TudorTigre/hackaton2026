@@ -18,13 +18,19 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 
 | Fișier | Ce face |
 | --- | --- |
-| `app.py` | Paginile (rutele Flask): căutare, profil, programare, programările mele, panoul specialistului, asistent |
-| `data.py` | Secțiuni, sporturi, tipuri de specialiști și cei 270 de specialiști fictivi (216 traineri, 54 terapeuți) |
-| `store.py` | Baza de date SQLite (`gim.db`, creată automat): programări, documente, program de lucru, conversații; calculul orelor libere |
-| `assistant.py` | Asistentul GIM: întrebări, recunoașterea a ~50 de sporturi, semne de alarmă, redirecționare doar în zona atletului |
-| `templates/` | Paginile HTML (Jinja) |
-| `static/style.css` | Design-ul |
-| `tests/test_app.py` | Teste pentru asistent, pagini și programare |
+| `app.py` | Paginile (rutele Flask), API-ul JSON și pagina `/tehnic` pentru juriu |
+| `data.py` | Sporturi, tipuri de specialiști și cei 270 de specialiști fictivi (216 traineri, 54 terapeuți) |
+| `nlu.py` | Clasificatorul Naive Bayes (161 de fraze de antrenament) și recunoașterea sporturilor cu greșeli de scriere |
+| `assistant.py` | Conversația asistentului: întrebări, semne de alarmă, redirecționare doar în zona atletului |
+| `search_engine.py` | Index inversat + BM25 pentru căutarea după text |
+| `ranking.py` | Media bayesiană a notelor și scorul de recomandare explicabil |
+| `geo.py` | Coordonatele a 41 de orașe, distanța haversine, raza de 35 km |
+| `textutil.py` | Normalizare, stemming pentru română, distanța Damerau–Levenshtein |
+| `store.py` | SQLite (programări, documente, program, conversații), cache LRU, verificarea fișierelor (magic bytes, SHA-256) |
+| `security.py` | CSRF, token bucket, antete de securitate (CSP fără JavaScript) |
+| `templates/`, `static/style.css` | Paginile HTML și design-ul |
+| `tests/test_app.py` | 15 teste |
+| **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |
 
 ## Ce face
 
@@ -33,7 +39,8 @@ Teste: `python tests/test_app.py` (sau `python -m pytest tests`).
 - **Programare**: serviciu → zi → oră liberă → nume. Aceeași oră nu poate fi rezervată de două ori (index unic în SQLite).
 - **Programările mele**, cu anulare. Fiecare browser are un id anonim în cookie.
 - **Panoul specialistului**: încărcare documente (se salvează doar numele), program săptămânal salvat, numărul de sloturi calculat.
-- **Asistentul GIM**: dacă nu găsește specialiști în zona atletului, spune doar că nu există în zonă.
+- **Asistentul GIM**: înțelege text liber (Naive Bayes), tolerează greșeli de scriere, caută pe o rază de 35 km; dacă nu găsește nimic în zonă, spune doar că nu există.
+- **Pagina `/tehnic`**: cifrele live ale algoritmilor (acuratețe, timp de căutare, cache), pentru prezentare.
 
 ## Note
 

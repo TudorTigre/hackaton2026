@@ -1,28 +1,55 @@
 """GIM (Get in Motion) — aplicația web, în Python cu Flask.
 
 Pornire:  python app.py   apoi deschide http://127.0.0.1:5000
+Metodele folosite sunt explicate în METODE.md.
 """
 import os
 import secrets
+import time
 from datetime import timedelta
 
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 
 import assistant
+import geo
+import nlu
+import ranking
+import security
 import store
-from data import BY_ID, CITIES, DAY_LONG, DAY_SHORT, MONTHS, NEEDS, SEC, SPECIALISTS, all_roles, search
+from data import BY_ID, CITIES, DAY_LONG, DAY_SHORT, MONTHS, NEEDS, SEC, SPECIALISTS, all_roles
+from search_engine import INDEX
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("GIM_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=180),
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,              # documente de cel mult 10 MB
+)
 store.init_db()
 
 
 def owner() -> str:
-    """Un id anonim per browser, ținut în cookie, ca să știm ale cui sunt programările."""
+    """Un id anonim per browser, ținut în cookie semnat, ca să știm ale cui sunt programările."""
     if "uid" not in session:
         session["uid"] = secrets.token_hex(12)
         session.permanent = True
     return session["uid"]
+
+
+@app.before_request
+def protect():
+    request.started = time.perf_counter()
+    if request.method == "POST" and not request.path.startswith("/api/") and not app.config.get("CSRF_DISABLED"):
+        security.check_csrf()
+
+
+@app.after_request
+def headers(resp):
+    started = getattr(request, "started", None)
+    if started:
+        resp.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - started) * 1000:.1f}"
+    return security.add_headers(resp)
 
 
 @app.context_processor
@@ -30,14 +57,14 @@ def globals_for_templates():
     def badge():
         today = store.today().isoformat()
         return sum(1 for b in store.my_bookings(owner()) if b["day"] >= today)
-    return {"NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free}
+    return {"NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
+            "csrf_field": security.csrf_field}
 
 
 # ---------- căutare ----------
 
-@app.get("/")
-def home():
-    a = request.args
+def run_search(a):
+    """Filtre + căutare BM25 + scor de recomandare. Folosit de pagină și de API."""
     sec = a.get("sec") if a.get("sec") in SEC else "tr"
     dom = a.get("dom") if a.get("dom") in SEC[sec]["dom"] else ""
     roles = all_roles(sec, dom)
@@ -49,18 +76,33 @@ def home():
     except ValueError:
         max_price = 350
     verified = a.get("ver") == "1"
-    q = a.get("q", "")[:80]
+    q = a.get("q", "").strip()[:80]
     sort = a.get("sort") if a.get("sort") in ("rec", "soon", "price", "rate") else "rec"
 
-    results, _ = search(sec, dom, needs, role, city, max_price, verified, q, sort)
-    rows = [(s, store.next_free(s)) for s in results]
-    keys = {"rec": lambda r: r[0].rank, "price": lambda r: r[0].price,
-            "rate": lambda r: (-r[0].rate, -r[0].revs),
-            "soon": lambda r: r[1]["i"] * 24 + r[1]["h"] if r[1] else 999}
+    relevance = INDEX.search(q) if q else None          # {id: 0..1}; doar profilurile care se potrivesc textului
+    rows = []
+    for s in SPECIALISTS:
+        if s.sec != sec or (dom and s.dom != dom) or (role and s.role != role) or (city and s.city != city) \
+                or s.price > max_price or (verified and not s.ver) or not all(n in s.needs for n in needs):
+            continue
+        if relevance is not None and s.id not in relevance:
+            continue
+        nf = store.next_free(s)
+        sc = ranking.score(s, nf, needs, relevance.get(s.id) if relevance is not None else None)
+        rows.append({"s": s, "nf": nf, "score": sc, "why": ranking.explain(s, nf)})
+    keys = {"rec": lambda r: -r["score"], "price": lambda r: r["s"].price,
+            "rate": lambda r: -ranking.bayesian_rating(r["s"].rate, r["s"].revs),
+            "soon": lambda r: r["nf"]["i"] * 24 + r["nf"]["h"] if r["nf"] else 999}
     rows.sort(key=keys[sort])
+    f = dict(sec=sec, dom=dom, role=role, city=city, needs=needs, max=max_price, ver=verified, q=q, sort=sort)
+    return rows, roles, f
+
+
+@app.get("/")
+def home():
+    rows, roles, f = run_search(request.args)
     counts = {k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC}
-    filters = dict(sec=sec, dom=dom, role=role, city=city, needs=needs, max=max_price, ver=verified, q=q, sort=sort)
-    return render_template("search.html", rows=rows, roles=roles, cities=CITIES, f=filters, counts=counts, view="cauta")
+    return render_template("search.html", rows=rows, roles=roles, cities=CITIES, f=f, counts=counts, view="cauta")
 
 
 # ---------- profil și programare ----------
@@ -81,7 +123,8 @@ def services(s):
 @app.get("/specialist/<int:sid>")
 def profile(sid):
     s = get_spec(sid)
-    return render_template("profile.html", s=s, nf=store.next_free(s), view="cauta")
+    return render_template("profile.html", s=s, nf=store.next_free(s),
+                           bayes=round(ranking.bayesian_rating(s.rate, s.revs), 2), view="cauta")
 
 
 @app.route("/specialist/<int:sid>/programare", methods=["GET", "POST"])
@@ -98,7 +141,9 @@ def book(sid):
 
     if request.method == "POST":
         name = request.form.get("nume", "").strip()[:80]
-        if not name:
+        if not security.BOOKING_LIMIT.allow(owner()):
+            error = "Prea multe programări într-un timp scurt. Încearcă din nou peste un minut."
+        elif not name:
             error = "Scrie-ți numele, ca specialistul să știe cine vine."
         elif hour is None:
             error = "Alege o oră."
@@ -123,18 +168,18 @@ def book(sid):
                            day_label=f"{DAY_LONG[store.js_day(d)]}, {d.day} {MONTHS[d.month - 1]}")
 
 
+def when(b):
+    d = store.date.fromisoformat(b["day"])
+    return {"short": DAY_SHORT[store.js_day(d)], "num": d.day, "mon": MONTHS[d.month - 1],
+            "long": f"{DAY_LONG[store.js_day(d)]}, {d.day} {MONTHS[d.month - 1]}", "hour": b["hour"]}
+
+
 @app.get("/confirmare/<int:bid>")
 def confirmed(bid):
     b = store.get_booking(owner(), bid)
     if not b:
         abort(404)
     return render_template("confirmed.html", b=b, s=BY_ID[b["sid"]], when=when(b), view="programari")
-
-
-def when(b):
-    d = store.date.fromisoformat(b["day"])
-    return {"short": DAY_SHORT[store.js_day(d)], "num": d.day, "mon": MONTHS[d.month - 1],
-            "long": f"{DAY_LONG[store.js_day(d)]}, {d.day} {MONTHS[d.month - 1]}", "hour": b["hour"]}
 
 
 @app.get("/programari")
@@ -165,10 +210,11 @@ def save_schedule():
     for d in range(7):
         day = sch["days"][str(d)]
         day["on"] = form.get(f"on{d}") == "1"
-        day["s"] = max(6, min(22, int(form.get(f"s{d}", day["s"]))))
-        day["e"] = max(6, min(22, int(form.get(f"e{d}", day["e"]))))
-    sch["dur"] = int(form.get("dur", 60)) if form.get("dur") in ("45", "60", "90") else 60
-    sch["pause"] = int(form.get("pause", 15)) if form.get("pause") in ("0", "10", "15") else 15
+        for k in ("s", "e"):
+            v = form.get(f"{k}{d}", "")
+            day[k] = max(6, min(22, int(v))) if v.isdigit() else day[k]
+    sch["dur"] = int(form["dur"]) if form.get("dur") in ("45", "60", "90") else 60
+    sch["pause"] = int(form["pause"]) if form.get("pause") in ("0", "10", "15") else 15
     sch["quiet"] = form.get("quiet") == "1"
     store.save_schedule(owner(), sch)
     bad = [DAY_LONG[d] for d in range(7) if sch["days"][str(d)]["on"] and sch["days"][str(d)]["e"] <= sch["days"][str(d)]["s"]]
@@ -180,10 +226,13 @@ def save_schedule():
 @app.post("/specialisti/documente")
 def upload():
     files = [f for f in request.files.getlist("doc") if f and f.filename]
-    for f in files:
-        store.add_document(owner(), f.filename[:120])   # prototip: păstrăm doar numele fișierului
-    msg = "Document primit. Îl confirmăm cu emitentul." if files else "Alege un fișier."
-    return redirect(url_for("pro", msg=msg))
+    results = [f"{f.filename[:60]}: {store.add_document(owner(), f.filename[:120], f.read())}" for f in files]
+    return redirect(url_for("pro", msg=" · ".join(results) if results else "Alege un fișier."))
+
+
+@app.errorhandler(413)
+def too_big(_):
+    return redirect(url_for("pro", msg="Fișierul e prea mare: maximum 10 MB."))
 
 
 # ---------- asistentul ----------
@@ -195,15 +244,80 @@ def chat():
     if request.method == "POST":
         if request.form.get("reset"):
             st = assistant.new_state()
+        elif not security.CHAT_LIMIT.allow(me):
+            assistant.bot(st, "Primesc prea multe mesaje deodată. Așteaptă câteva secunde și încearcă din nou.",
+                          st.get("chips", []))
         else:
             go = assistant.reply(st, request.form.get("q", ""))
-            store.save_chat(me, st)
             if go:
+                store.save_chat(me, st)
                 return redirect(go)
+        st["msgs"] = st["msgs"][-60:]                     # conversația nu crește la nesfârșit
         store.save_chat(me, st)
         return redirect(url_for("chat") + "#jos")
     store.save_chat(me, st)
     return render_template("assistant.html", st=st, view="asistent")
+
+
+# ---------- API JSON (pentru o viitoare aplicație mobilă) ----------
+
+def spec_json(s, nf=None, score=None):
+    return {"id": s.id, "nume": s.name, "sectiune": s.sec, "domeniu": s.dom, "tip": s.role, "oras": s.city,
+            "pret": s.price, "nota": s.rate, "recenzii": s.revs,
+            "nota_bayesiana": round(ranking.bayesian_rating(s.rate, s.revs), 3),
+            "verificat": s.ver, "obiective": [NEEDS[n] for n in s.needs],
+            "primul_loc_liber": nf["label"] if nf else None, "scor": score}
+
+
+@app.get("/api/specialisti")
+def api_search():
+    rows, _, f = run_search(request.args)
+    return jsonify({"filtre": f, "total": len(rows),
+                    "rezultate": [spec_json(r["s"], r["nf"], r["score"]) for r in rows[:50]]})
+
+
+@app.get("/api/specialisti/<int:sid>/sloturi")
+def api_slots(sid):
+    s = get_spec(sid)
+    zi = request.args.get("zi", "0")
+    i = int(zi) if zi.isdigit() and int(zi) < 14 else 0
+    return jsonify({"specialist": spec_json(s, store.next_free(s)), "zi": i, "sloturi": store.slots(s, i)})
+
+
+@app.post("/api/asistent")
+def api_chat():
+    # Fără token CSRF aici: un site străin nu poate trimite JSON fără o cerere CORS „preflight”, pe care nu o permitem.
+    if not request.is_json:
+        abort(415)
+    me = owner()
+    if not security.CHAT_LIMIT.allow(me):
+        return jsonify({"eroare": "prea multe mesaje"}), 429
+    st = store.load_chat(me) or assistant.new_state()
+    before = len(st["msgs"])
+    go = assistant.reply(st, str(request.json.get("mesaj", "")))
+    store.save_chat(me, st)
+    return jsonify({"mesaje": st["msgs"][before:], "optiuni": st["chips"], "redirectionare": go})
+
+
+# ---------- pagina tehnică pentru juriu ----------
+
+@app.get("/tehnic")
+def tech():
+    t0 = time.perf_counter()
+    sample = INDEX.search("kinetoterapet genunchi Iasi")         # cu o greșeală de scriere intenționată
+    search_ms = (time.perf_counter() - t0) * 1000
+    examples = []
+    for text in ["mă doare genunchiul când alerg", "vreau să slăbesc 5 kile", "am emoții mari la concursuri",
+                 "mi-am rupt ligamentele la fotbal", "fiica mea vrea la înot"]:
+        label, p = nlu.MODEL.predict(text)
+        examples.append((text, nlu.INTENT_NAMES.get(label, "—"), round(p * 100)))
+    return render_template(
+        "tech.html", view="", search_ms=round(search_ms, 2), sample_hits=len(sample),
+        terms=len(INDEX.postings), avgdl=round(INDEX.avgdl, 1), docs=INDEX.n,
+        nb_vocab=len(nlu.MODEL.vocab), nb_acc=nlu.CV_ACCURACY, nb_phrases=nlu.MODEL.n_docs, examples=examples,
+        cache=store._next_free_cached.cache_info(), cities=len(geo.CITY_COORDS), radius=geo.RADIUS_KM,
+        voluntari=sorted(geo.nearby("Voluntari").items(), key=lambda x: x[1]), mean=round(ranking.GLOBAL_MEAN, 3),
+        weights=ranking.WEIGHTS, prior=ranking.PRIOR_REVIEWS)
 
 
 @app.errorhandler(404)

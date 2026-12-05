@@ -7,7 +7,7 @@
  {% for b, s, w in items %}
  <div class="bk"><div class="dt"><span>{{ w.short }}</span><b>{{ w.num }}</b><span>{{ w.mon }} · {{ w.hour }}:00</span></div>
   <div><h3>{{ s.name }}</h3><p>{{ s.role }} · {{ s.city }}</p><p>{{ b.service }} · {{ b.price }} lei, plătit direct specialistului</p><span class="ok">✓ Confirmată automat</span></div>
-  <form method="post" action="{{ url_for('cancel', bid=b.id) }}"><button class="btn gh" type="submit">Anulează</button></form></div>
+  <form method="post" action="{{ url_for('cancel', bid=b.id) }}">{{ csrf_field() }}<button class="btn gh" type="submit">Anulează</button></form></div>
  {% else %}
  <div class="empty"><b>Nu ai încă programări.</b><br>Caută un trainer sau terapeut și alege o oră liberă.<br><br><a class="btn" href="{{ url_for('home') }}">Caută acum</a></div>
  {% endfor %}

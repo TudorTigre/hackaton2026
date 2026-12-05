@@ -9,7 +9,7 @@
  <div class="panel">
   <div class="ph"><div class="av">{{ s.initials }}</div><div><h2>{{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.dom }} · {{ s.city }}</div>
    {% if s.ver %}<span class="badge">{{ badge() }} Profil verificat</span>{% else %}<span class="badge p">Verificare în curs</span>{% endif %}</div></div>
-  <div class="qs"><div><b>★ {{ s.rate }}</b><span>{{ s.revs }} recenzii</span></div><div><b>{{ s.years }} ani</b><span>experiență</span></div><div><b>{{ s.price }} lei</b><span>ședință 60 min</span></div><div><b>{{ nf.label.split(',')[0] if nf else '—' }}</b><span>primul loc liber</span></div></div>
+  <div class="qs"><div><b>★ {{ s.rate }}</b><span>{{ s.revs }} recenzii · scor ajustat {{ bayes }}</span></div><div><b>{{ s.years }} ani</b><span>experiență</span></div><div><b>{{ s.price }} lei</b><span>ședință 60 min</span></div><div><b>{{ nf.label.split(',')[0] if nf else '—' }}</b><span>primul loc liber</span></div></div>
   <div class="sc">
    <p style="margin:0">Lucrez cu {% for n in s.needs %}{{ NEEDS[n]|lower }}{{ ', ' if not loop.last }}{% endfor %}. Fiecare client primește o evaluare inițială și un plan pe obiective măsurabile.</p>
    <h3>Diplome și licențe</h3>{{ creds(s.dip, s.ver) }}

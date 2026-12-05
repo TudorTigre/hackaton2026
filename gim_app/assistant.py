@@ -7,7 +7,11 @@ Starea conversației e un dict simplu (salvat în SQLite de app.py):
 import re
 from urllib.parse import urlencode
 
-from data import CITIES, SEC, SPECIALISTS, SPORTS, lc, norm
+import geo
+import nlu
+import ranking
+import store
+from data import CITIES, SEC, SPECIALISTS, lc, norm
 
 TRAINER_DOMAINS = list(SEC["tr"]["dom"])
 
@@ -79,26 +83,16 @@ def new_state():
 
 # ---------- înțelegerea textului ----------
 
-def find_sport(n):
-    """Cel mai lung sinonim găsit la început de cuvânt câștigă („tenis de masă” înaintea lui „tenis”)."""
-    best, best_len = None, 0
-    for label, aliases, dom in SPORTS:
-        for a in aliases.split(","):
-            if len(a) > best_len and re.search(r"(^|[^a-z0-9])" + re.escape(a), n):
-                best, best_len = (label, dom), len(a)
-    return best
-
-
 def detect(st, text):
     f, n = st["f"], norm(text)
     if "dom" not in f:
-        sp = find_sport(n)
+        sp = nlu.find_sport(text)                 # exact sau cu greșeli de scriere („fotbl”)
         if sp:
-            f["sport"], f["dom"] = sp[0], sp[1] or None
+            f["sport"], f["dom"] = sp
     if "city" not in f:
-        for c in CITIES:
-            if norm(c).split("-")[0] in n:
-                f["city"] = c
+        c = geo.find_city(text)                   # orice oraș cunoscut, tolerant la greșeli („Timisora”)
+        if c:
+            f["city"] = c
     m = re.search(r"(\d{2,3})\s*(lei|ron)", n)
     if m and "max" not in f:
         f["max"] = max(60, min(350, round(int(m.group(1)) / 10) * 10))
@@ -117,6 +111,22 @@ def detect(st, text):
             f["lvl"] = "Intermediar"
         elif re.search(r"avansat|experimentat", n):
             f["lvl"] = "Avansat"
+
+
+def understand(text, f):
+    """Ansamblu: modelul Naive Bayes decide când e sigur; altfel reguli pe cuvinte-cheie; altfel sportul găsit."""
+    n = norm(text)
+    label, p = nlu.MODEL.predict(text)
+    if label and p >= .45:
+        return label, f"Naive Bayes, încredere {round(p * 100)}%"
+    rule = next((k for k, r in KEYWORDS if re.search(r, n)), None)
+    if rule:
+        return rule, "reguli pe cuvinte-cheie"
+    if f.get("sport"):
+        return "start", "am recunoscut sportul"
+    if label and p >= .25:
+        return label, f"Naive Bayes, încredere {round(p * 100)}%"
+    return None, ""
 
 
 # ---------- filtre și rezultat ----------
@@ -149,8 +159,15 @@ def filters(f):
     return o
 
 
+def zone_of(city):
+    """{oraș cu specialiști: distanța în km} pentru zona atletului (rază de geo.RADIUS_KM)."""
+    return geo.nearby(city) if city else None
+
+
 def in_zone(o, city):
-    return [s for s in SPECIALISTS if s.sec == o["sec"] and (not o["dom"] or s.dom == o["dom"]) and s.city == city]
+    zone = zone_of(city)
+    return [s for s in SPECIALISTS if s.sec == o["sec"] and (not o["dom"] or s.dom == o["dom"])
+            and (zone is None or s.city in zone)]
 
 
 def nothing_to_find(st):
@@ -169,6 +186,7 @@ def none_found(st, msg, extra=()):
 
 
 def search_url(o, alt=""):
+    o = dict(o, city=o["city"] if o["city"] in CITIES else "")
     if alt:
         params = {"sec": "te", "dom": alt, "city": o["city"], "max": o["max"]}
     else:
@@ -179,14 +197,14 @@ def search_url(o, alt=""):
 
 def result(st):
     f, o = st["f"], filters(st["f"])
-    zone = f" în {o['city']}" if o["city"] else " pe GIM"
+    zone = f" în {o['city']} sau la cel mult {geo.RADIUS_KM} km" if o["city"] else " pe GIM"
     name = f.get("sport") if (f.get("sport") and o["sec"] == "tr" and f["intent"] != "slabit") else o["dom"]
     what = ("antrenori" + (f" de {lc(name)}" if name else "")) if o["sec"] == "tr" else f"specialiști în {lc(o['dom'])}"
 
     if o["sec"] == "tr" and f.get("dom", "") is None:
         return none_found(st, f"Momentan nu există {what}{zone}.")
-    zone_list = [s for s in SPECIALISTS if s.sec == o["sec"] and (not o["dom"] or s.dom == o["dom"])
-                 and (not o["city"] or s.city == o["city"])]
+    area = zone_of(o["city"])
+    zone_list = in_zone(o, o["city"])
     if not zone_list:
         return none_found(st, f"Momentan nu există {what}{zone}.")
 
@@ -205,14 +223,17 @@ def result(st):
         return none_found(st, f"Există {what}{zone}, dar niciunul în bugetul de până la {o['max']} lei pe ședință.",
                           ["Arată-i fără limită de buget"])
 
-    found.sort(key=lambda s: s.rank)
+    nf = {s.id: store.next_free(s) for s in found}
+    found.sort(key=lambda s: -ranking.score(s, nf[s.id], o["needs"]))
     st["res"], st["step"] = o, "done"
     where = ("Traineri" if o["sec"] == "tr" else "Terapeuți") + (f" → {o['dom']}" if o["dom"] else "") \
         + (f" → {o['role']}" if o["role"] else "")
     text = f"Te trimit la {where}: {WHY[f['intent']]}."
     button = "Deschide în căutare" if len(found) == 1 else f"Vezi toate cele {len(found)} rezultate"
     bot(st, text, ["Ia-o de la capăt"] + ([f"Arată-mi {o['alt']}"] if o["alt"] else []),
-        alt=o["alt"], cards=[s.id for s in found[:3]], apply=search_url(o), apply_label=button)
+        alt=o["alt"], cards=[s.id for s in found[:3]], apply=search_url(o), apply_label=button,
+        dist={str(s.id): round(area[s.city]) for s in found[:3]} if area else {},
+        match={str(s.id): round(100 * ranking.score(s, nf[s.id], o["needs"])) for s in found[:3]})
 
 
 def alarm(st):
@@ -268,16 +289,16 @@ def reply(st, text):
         if st["step"] == "done":
             st["f"] = f = {}
         detect(st, text)
-        intent = dict(INTENTS).get(text)
+        intent, how = dict(INTENTS).get(text), "buton"
         if not intent:
-            intent = next((k for k, r in KEYWORDS if re.search(r, n)), None)
-        if not intent and f.get("sport"):
-            intent = "start"
+            intent, how = understand(text, f)
         if not intent:
             st["step"] = "intent"
             return bot(st, "Nu sunt sigur că am înțeles. Alege o variantă sau descrie în câteva cuvinte, "
                            "de exemplu „mă doare genunchiul la alergare”.", INTENT_CHIPS)
         f["intent"] = intent
+        if how != "buton":
+            st["msgs"][-1]["nlu"] = f"Am înțeles: {nlu.INTENT_NAMES[intent]} · {how}"
         if intent in ("durere", "recup") and re.search(r"brusc|amort|febr|piept|nu pot respira|lipsa de aer", n):
             return alarm(st)
         return next_step(st)
@@ -304,9 +325,9 @@ def reply(st, text):
     elif k == "city" and "city" not in f:
         if re.search(r"oricare|online|nu conteaza", n):
             f["city"] = ""
-        elif len(n) > 1:                       # orice oraș, nu doar cele din listă
+        elif len(n) > 1:                       # orice oraș; dacă nu-l știm, nu avem specialiști acolo
             c = re.sub(r"^(in|în|din|la)\s+", "", text, flags=re.I)
-            f["city"] = c[:1].upper() + c[1:]
+            f["city"] = geo.find_city(c) or c[:1].upper() + c[1:]
     elif k == "max" and "max" not in f:
         m = re.search(r"(\d{2,3})", n)
         if m:
