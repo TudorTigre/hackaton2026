@@ -3,6 +3,7 @@
 Pornire:  python app.py   apoi deschide http://127.0.0.1:5000
 Metodele folosite sunt explicate în METODE.md.
 """
+import hashlib
 import os
 import secrets
 import time
@@ -145,6 +146,12 @@ def initials(name: str) -> str:
     return "".join(w[0] for w in (name or "?").split())[:3].upper()
 
 
+# Versiunea foii de stil (amprenta conținutului): după fiecare modificare, adresa ei se schimbă,
+# iar browserele și Vercel nu mai pot folosi o copie veche din cache.
+with open(os.path.join(app.static_folder, "style.css"), "rb") as _css:
+    CSS_VERSION = hashlib.sha256(_css.read()).hexdigest()[:10]
+
+
 @app.context_processor
 def globals_for_templates():
     def badge():
@@ -153,7 +160,7 @@ def globals_for_templates():
     user = accounts.current_user()
     return {"me_user": user, "ROLES": accounts.ROLES, "badges": inbox.unread(user) if user else {},
             "NEEDS": NEEDS, "SEC": SEC, "nav_badge": badge, "BY_ID": BY_ID, "next_free": store.next_free,
-            "csrf_field": security.csrf_field, "av": av, "avatar_url": avatar_url, "initials": initials, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
+            "csrf_field": security.csrf_field, "CSS_VERSION": CSS_VERSION, "av": av, "avatar_url": avatar_url, "initials": initials, "DEMO_PROFILES": data.demo_profiles_enabled(), "LEVELS": LEVELS, "AGES": AGES, "STYLES": STYLES, "PLACES": PLACES,
             "TIMES": TIMES, "FORMATS": FORMATS, "PRIORITIES": matching.PRIORITIES, "CRITERIA": matching.CRITERIA,
             "ALL_CITIES": sorted(geo.CITY_COORDS), "today_iso": store.today().isoformat()}
 
