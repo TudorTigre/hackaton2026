@@ -1,0 +1,599 @@
+GIM (Get in Motion) - METODELE FOLOSITE, PE ÎNȚELESUL TUTUROR
+=================================================================
+
+Fișierul ăsta explică, fără cuvinte tehnice, ce „trucuri” folosește
+aplicația GIM ca să funcționeze bine.
+
+Pentru fiecare metodă găsești patru lucruri:
+  - PROBLEMA:          ce situație trebuie rezolvată
+  - CUM FUNCȚIONEAZĂ:  explicația, de obicei cu o comparație din viața de zi cu zi
+  - DE CE E EFICIENTĂ: de ce e o alegere bună
+  - EXEMPLU:           un caz concret din aplicație
+
+Un lucru important de la început: toate metodele au fost scrise de noi,
+de la zero. Nu folosim ChatGPT sau servicii plătite. Asta înseamnă că
+aplicația e gratuită de rulat, merge și fără internet și putem explica
+fiecare decizie pe care o ia.
+
+
+-----------------------------------------------------------------
+ CUPRINS
+-----------------------------------------------------------------
+  1. Asistentul care înțelege ce scrii         (Naive Bayes)
+  2. Iertarea greșelilor de scriere            (Damerau-Levenshtein)
+  3. Căutarea după cuvinte                     (Index inversat + BM25)
+  4. „În zona mea”                             (Formula haversine)
+  5. Nota corectă a unui antrenor              (Media bayesiană)
+  6. Memoria scurtă a aplicației               (Cache LRU)
+  7. Doi oameni, aceeași oră                   (Index unic)
+  8. Protecția împotriva atacurilor            (CSRF, limitare, CSP)
+  9. Diplome false                             (Magic bytes + SHA-256)
+ 10. Testul de potrivire                       (Analiză multi-criteriu)
+ 11. Cum se leagă totul
+ 12. Cum știm că merge                         (Teste)
+ 13. Întrebări pe care le-ar putea pune juriul
+
+
+=================================================================
+ 1. ASISTENTUL CARE ÎNȚELEGE CE SCRII
+    Metoda: Naive Bayes (un tip simplu de inteligență artificială)
+=================================================================
+
+PROBLEMA
+  Oamenii nu scriu ca un formular. Unul scrie „mi-am rupt ligamentele
+  la fotbal”, altul „am emoții la concursuri”. Aplicația trebuie să
+  ghicească ce vrea omul. Am stabilit 8 variante posibile:
+  vrea să înceapă un sport, vrea să slăbească, îl doare ceva, se
+  recuperează după o accidentare, vrea performanță, caută ceva pentru
+  copil, are nevoie de ajutor pe partea mentală sau vrea masaj.
+
+CUM FUNCȚIONEAZĂ
+  Gândește-te la un filtru de spam din e-mail. El a învățat că
+  mesajele cu „câștigat”, „gratuit” și „click aici” sunt de obicei
+  spam. Nu înțelege textul, dar știe ce cuvinte apar des în ce fel
+  de mesaje.
+
+  Asistentul nostru face la fel:
+  1. I-am dat 161 de fraze de exemplu, fiecare cu eticheta ei.
+     De exemplu: „mă doare spatele” -> DURERE.
+  2. Pentru fiecare categorie, a numărat ce cuvinte apar des.
+     La DURERE apar des „doare”, „durere”, „genunchi”, „spate”.
+  3. Când primește un mesaj nou, verifică de care categorie se
+     potrivesc cel mai bine cuvintele lui și o alege pe aceea.
+
+  Câteva trucuri care îl fac mai deștept:
+  - Taie terminațiile cuvintelor: „genunchiului” devine „genunchi”,
+    ca să recunoască toate formele aceluiași cuvânt.
+  - Se uită și la perechi de cuvinte: „mă doare” spune mai mult
+    decât „mă” și „doare” luate separat.
+  - Dacă mesajul nu conține niciun cuvânt cunoscut (de exemplu
+    „asdf”), nu ghicește la întâmplare. Spune că nu a înțeles.
+
+  Dacă modelul nu e destul de sigur, avem un plan de rezervă:
+    a) Dacă e sigur cel puțin 45%, îl ascultăm.
+    b) Altfel, căutăm cuvinte-cheie scrise de noi (reguli fixe).
+    c) Altfel, dacă a recunoscut un sport, presupunem că omul vrea
+       să înceapă acel sport.
+    d) Altfel, asistentul îl roagă pe om să explice mai clar.
+
+DE CE E EFICIENTĂ
+  - Învață în 0,2 secunde și răspunde instantaneu.
+  - Nu costă nimic și nu are nevoie de internet.
+  - E SIGUR: modelul doar alege o categorie. Ce îi răspunde
+    asistentul omului e scris de noi dinainte, deci nu poate inventa
+    sfaturi medicale periculoase, cum ar putea face un ChatGPT.
+  - Ghicește corect în aproximativ 76 din 100 de cazuri, pe fraze
+    pe care nu le-a mai văzut. Dacă ar alege la întâmplare, ar
+    nimeri doar 12-13 din 100. Cu cât îi dăm mai multe exemple,
+    cu atât devine mai bun.
+
+  SIGURANȚĂ: când cineva spune că îl doare ceva, asistentul întreabă
+  mereu de semne grave, cum ar fi amorțeală, durere în piept sau
+  umflătură după o lovitură. Dacă omul are unul dintre ele,
+  asistentul NU recomandă niciun antrenor. Îl trimite la medic sau
+  la 112.
+
+EXEMPLU
+  Scrii: „mă doare genunchiul după alergare”
+  Asistentul afișează: „Am înțeles: durere - încredere 99%”
+  și te întreabă dacă ai vreunul dintre semnele grave.
+
+
+=================================================================
+ 2. IERTAREA GREȘELILOR DE SCRIERE
+    Metoda: Distanța Damerau-Levenshtein
+=================================================================
+
+PROBLEMA
+  Oamenii scriu repede, pe telefon, fără diacritice: „fotbl”,
+  „Timisora”, „handbl”. Aplicația trebuie să înțeleagă totuși.
+
+CUM FUNCȚIONEAZĂ
+  Măsurăm cât de departe e un cuvânt de altul, numărând câte
+  „reparații” trebuie făcute ca să ajungi de la unul la celălalt.
+  O reparație poate fi:
+    - adaugi o literă:            „fotbl”  -> „fotbal”  (1 reparație)
+    - ștergi o literă:            „fottbal” -> „fotbal” (1 reparație)
+    - schimbi o literă:           „fotbak” -> „fotbal”  (1 reparație)
+    - inversezi 2 litere vecine:  „fotbla” -> „fotbal”  (1 reparație)
+
+  Dacă trebuie foarte puține reparații, considerăm că omul s-a
+  referit la cuvântul corect.
+
+  Câte greșeli iertăm depinde de lungimea cuvântului:
+    - cuvinte de cel mult 4 litere: nicio greșeală
+      (altfel „box” ar putea deveni „bax”);
+    - cuvinte de 5-7 litere: o greșeală;
+    - cuvinte de 8 litere sau mai lungi: două greșeli.
+
+DE CE E EFICIENTĂ
+  - Dacă două cuvinte au lungimi foarte diferite, nici nu le mai
+    comparăm, pentru că sigur nu se potrivesc.
+  - Dacă în timpul comparației vedem că am depășit numărul de
+    greșeli permise, ne oprim imediat. Cuvintele complet diferite
+    sunt eliminate după primele 1-2 litere.
+  Așa, verificarea e aproape instantanee.
+
+EXEMPLU
+  Scrii „handbl in Timisora” și aplicația înțelege
+  „Handbal în Timișoara”.
+
+
+=================================================================
+ 3. CĂUTAREA DUPĂ CUVINTE
+    Metoda: Index inversat + formula BM25
+    (aceeași idee pe care o folosesc Google și marile motoare de căutare)
+=================================================================
+
+PROBLEMA
+  Avem 540 de profiluri de specialiști. Când cineva caută „antrenor
+  portar”, trebuie să găsim repede profilurile potrivite și să le
+  punem pe cele mai bune primele.
+
+CUM FUNCȚIONEAZĂ - PARTEA 1: INDEXUL INVERSAT
+  Gândește-te la indexul de la finalul unei cărți. Dacă vrei să
+  știi unde se vorbește despre „portar”, nu citești toată cartea.
+  Te uiți în index și vezi „portar: paginile 12, 45, 88”.
+
+  Noi facem la fel. La pornire, aplicația face o listă cu fiecare
+  cuvânt și profilurile în care apare. La căutare, citește doar
+  listele cuvintelor căutate, nu toate cele 540 de profiluri.
+
+CUM FUNCȚIONEAZĂ - PARTEA 2: CINE APARE PRIMUL (BM25)
+  BM25 e o formulă care dă fiecărui profil o notă. Se bazează pe
+  trei idei de bun-simț:
+
+  a) Cuvintele rare contează mai mult.
+     „Antrenor” apare aproape în toate profilurile, deci nu ne spune
+     mare lucru. „Portar” apare în puține, deci dacă îl găsim, e un
+     semn puternic că profilul e cel căutat.
+
+  b) Repetarea nu ajută la nesfârșit.
+     Un profil care scrie „portar” de 10 ori nu e de 10 ori mai bun
+     decât unul care îl scrie o dată. După câteva apariții, fiecare
+     apariție în plus adaugă foarte puțin. Așa nimeni nu poate
+     „păcăli” căutarea repetând un cuvânt.
+
+  c) Textele lungi nu sunt avantajate.
+     Un profil foarte lung are șanse mai mari să conțină orice
+     cuvânt doar pentru că e lung. Formula ține cont de asta.
+
+  În plus:
+  - Unele părți ale profilului contează mai mult. Numele, rolul și
+    sportul contează de 3 ori, orașul de 2 ori, iar diplomele o dată.
+  - Greșelile de scriere sunt corectate cu metoda de la punctul 2.
+  - Cuvintele scurte se potrivesc după început: „kine” găsește
+    „kinetoterapeut”.
+
+DE CE E EFICIENTĂ
+  - O căutare durează sub o milisecundă (o miime de secundă).
+  - Indexul se construiește în aproximativ 10 milisecunde, la
+    pornirea aplicației.
+  - Pentru că citim doar listele cuvintelor căutate, căutarea
+    rămâne rapidă chiar și cu mult mai mulți specialiști.
+
+EXEMPLU
+  Cauți „portar fotbl”. Primii apar antrenorii specializați pe
+  portari, chiar dacă ai scris greșit „fotbal”.
+
+
+=================================================================
+ 4. „ÎN ZONA MEA”
+    Metoda: Formula haversine
+=================================================================
+
+PROBLEMA
+  Cineva din Voluntari caută un antrenor. Dacă am căuta doar după
+  numele orașului, n-ar găsi nimic. Dar Bucureștiul e la doar 9 km
+  și are mulți antrenori.
+
+CUM FUNCȚIONEAZĂ
+  Fiecare oraș are o poziție pe hartă, dată prin două numere
+  (latitudine și longitudine), ca pe GPS. Formula haversine
+  calculează distanța reală dintre două puncte, ținând cont că
+  Pământul e rotund, nu plat.
+
+  Avem coordonatele a 41 de orașe din România. Când cauți, aplicația
+  calculează distanța de la orașul tău la fiecare oraș și păstrează
+  doar specialiștii aflați la cel mult 35 km.
+
+DE CE E EFICIENTĂ
+  - Calculul e foarte rapid: o singură formulă pentru fiecare oraș.
+  - E cinstit: dacă nu e nimeni în zonă, aplicația spune clar
+    „nu există specialiști în zona ta”. Nu îți arată antrenori de la
+    200 km doar ca să aibă ce afișa.
+
+EXEMPLU
+  Ești din Voluntari și primești antrenori din „București (9 km)”.
+  Ești din București și cauți ceva ce există doar în Ploiești, la
+  58 km: aplicația îți spune că nu există nimic în zonă.
+
+
+=================================================================
+ 5. NOTA CORECTĂ A UNUI ANTRENOR
+    Metoda: Media bayesiană (aceeași pe care o folosește IMDb la filme)
+=================================================================
+
+PROBLEMA
+  Antrenorul A are nota 5,0, dar din doar 2 recenzii.
+  Antrenorul B are nota 4,9, din 150 de recenzii.
+  Care e mai de încredere? Clar B. Dar dacă sortăm doar după notă,
+  A iese primul.
+
+CUM FUNCȚIONEAZĂ
+  Fiecărui antrenor îi adăugăm „în calcul” 25 de recenzii imaginare,
+  toate cu nota medie a platformei (4,75). Apoi facem media.
+    - Antrenorul cu 2 recenzii de 5,0: recenziile imaginare sunt
+      mult mai multe, deci nota lui ajustată rămâne aproape de 4,75.
+    - Antrenorul cu 150 de recenzii: recenziile imaginare aproape
+      nu contează, deci nota lui rămâne aproape de 4,9.
+
+  Pe scurt: până nu ne dovedești că ești bun, te considerăm „mediu”.
+  Cu cât ai mai multe recenzii, cu atât contează mai mult nota ta
+  reală.
+
+  Scorul final de recomandare (afișat ca „Potrivire 87%”) combină
+  patru lucruri:
+    - 40%  nota ajustată
+    - 20%  dacă profilul e verificat
+    - 20%  cât de repede are un loc liber
+    - 20%  cât de bine se potrivește cu ce cauți
+
+  Abonamentul plătit de specialist NU influențează scorul.
+
+DE CE E EFICIENTĂ
+  - E un calcul simplu, instantaneu.
+  - E corect: nimeni nu ajunge sus doar cu 2 recenzii bune.
+  - E transparent: lângă procent scriem și motivul, de exemplu
+    „profil verificat, liber azi”.
+
+EXEMPLU
+  Pe cardul unui antrenor scrie: „Potrivire 87% - profil verificat,
+  liber azi”.
+
+
+=================================================================
+ 6. MEMORIA SCURTĂ A APLICAȚIEI
+    Metoda: Cache LRU
+=================================================================
+
+PROBLEMA
+  Pagina de căutare arată, pentru fiecare specialist, primul loc
+  liber din program. Ca să-l afle, aplicația trebuie să se uite în
+  baza de date. Pentru sute de specialiști, asta înseamnă sute de
+  verificări la fiecare încărcare a paginii. Lent și inutil.
+
+CUM FUNCȚIONEAZĂ
+  Gândește-te la un chelner care își notează pe un carnețel ce
+  comandă de obicei clienții. Dacă îl întrebi din nou același lucru,
+  nu mai fuge la bucătărie, se uită în carnețel.
+
+  Aplicația își notează rezultatul după prima calculare. A doua oară
+  îl ia din „carnețel” (cache).
+
+  Când carnețelul se umple, șterge ce n-a mai fost folosit de cel
+  mai mult timp. De aici vine numele LRU, „cel mai puțin folosit
+  recent” în engleză.
+
+  Marea problemă a oricărui carnețel e să nu rămână cu informații
+  vechi. Noi am rezolvat-o simplu:
+    - Notițele expiră singure la fiecare oră nouă.
+    - La fiecare programare sau anulare, tot carnețelul devine
+      invalid pe loc, deci nu poate arăta un loc deja ocupat.
+
+DE CE E EFICIENTĂ
+  - A doua afișare a paginii nu mai face nicio verificare în baza
+    de date.
+  - Informațiile sunt mereu actuale, fără cod complicat.
+
+EXEMPLU
+  Pe pagina /tehnic se vede, în timp real, de câte ori aplicația a
+  folosit „carnețelul” în loc să caute din nou.
+
+
+=================================================================
+ 7. DOI OAMENI, ACEEAȘI ORĂ
+    Metoda: Index unic în baza de date
+=================================================================
+
+PROBLEMA
+  Doi atleți vor aceeași oră la același antrenor și apasă „Rezervă”
+  exact în aceeași secundă. Aplicația verifică pentru amândoi
+  „e liberă ora?” și primește „da” de ambele ori. Apoi îi salvează pe
+  amândoi și antrenorul se trezește cu doi oameni la aceeași oră.
+
+CUM FUNCȚIONEAZĂ
+  Am pus în baza de date o regulă de neîncălcat: nu pot exista două
+  programări cu același antrenor, în aceeași zi, la aceeași oră.
+
+  Seamănă cu un loc numerotat la cinema: sistemul de bilete nu poate
+  vinde același loc de două ori, oricât de repede ar apăsa doi
+  oameni. Primul primește locul. Al doilea primește mesajul
+  „Ora tocmai a fost ocupată” și poate alege altă oră.
+
+DE CE E EFICIENTĂ
+  - Baza de date garantează regula, deci nu depindem de noroc sau de
+    viteză.
+  - Nu cere cod suplimentar complicat.
+
+EXEMPLU
+  Rezervi o oră din două browsere în același timp. Doar o rezervare
+  reușește. Avem și un test automat care verifică exact asta.
+
+
+=================================================================
+ 8. PROTECȚIA ÎMPOTRIVA ATACURILOR
+    Metode: CSRF, limitarea traficului, CSP și altele
+=================================================================
+
+a) Formulare trimise „în numele tău” (protecția CSRF)
+   PROBLEMA: un site rău-intenționat ar putea trimite în ascuns un
+   formular către GIM, în numele tău. De exemplu, ar putea să-ți
+   anuleze o programare.
+   CUM: fiecare formular din GIM conține un cod secret, unic pentru
+   tine, ca un sigiliu. Un site străin nu cunoaște codul, așa că
+   formularul lui e respins.
+   Bonus: testele noastre au găsit chiar un defect aici. Un formular
+   fără niciun cod era acceptat. L-am reparat.
+
+b) Roboți care trimit mii de cereri (limitarea traficului)
+   PROBLEMA: un program automat poate trimite mii de mesaje pe
+   secundă și blochează aplicația.
+   CUM: fiecare utilizator are o „găleată cu jetoane”. Fiecare
+   acțiune consumă un jeton, iar găleata se reumple încet.
+     - Asistentul: 12 mesaje rapide, apoi unul la 2 secunde.
+     - Programări: 6 rapide, apoi una la 20 de secunde.
+   Un om normal nu observă nimic. Un robot rămâne repede fără jetoane
+   și e oprit.
+
+c) Cod străin strecurat în pagină (CSP)
+   PROBLEMA: un atacator ar putea încerca să strecoare un program
+   (script) într-o pagină, de exemplu într-o recenzie.
+   CUM: aplicația noastră nu folosește deloc scripturi, așa că i-am
+   spus browserului: „pe acest site nu rula niciun script”. Chiar
+   dacă cineva reușește să strecoare unul, browserul refuză să-l
+   ruleze. În plus, tot textul scris de utilizatori e afișat ca
+   simplu text, nu ca cod.
+
+d) Alte protecții
+   - Comenzile către baza de date sunt construite sigur, astfel încât
+     un text scris de utilizator nu poate fi executat ca o comandă
+     (protecție împotriva „SQL injection”).
+   - Cookie-urile sunt semnate și nu pot fi citite de scripturi.
+   - Site-ul nu poate fi „îmbrăcat” în alt site pentru a păcăli
+     utilizatorii.
+
+DE CE E EFICIENTĂ
+  Fiecare verificare durează practic zero timp și oprește un tip
+  întreg de atacuri cunoscute.
+
+
+=================================================================
+ 9. DIPLOME FALSE
+    Metode: Magic bytes + amprenta SHA-256
+=================================================================
+
+PROBLEMA
+  Specialiștii își încarcă diplomele. Unii ar putea încerca să
+  păcălească sistemul: să încarce un fișier periculos deghizat în
+  PDF sau să folosească diploma altcuiva.
+
+CUM FUNCȚIONEAZĂ - PARTEA 1: CE FEL DE FIȘIER E DE FAPT (magic bytes)
+  Orice fișier începe cu câteva caractere care spun ce este cu
+  adevărat, ca o etichetă cusută pe interior. Un PDF adevărat începe
+  mereu cu „%PDF”. O poză PNG are și ea semnătura ei.
+
+  Aplicația nu se uită la numele fișierului, care poate fi schimbat
+  ușor, ci la această etichetă. Un program periculos redenumit
+  „diploma.pdf” e respins.
+
+CUM FUNCȚIONEAZĂ - PARTEA 2: AMPRENTA (SHA-256)
+  Din conținutul oricărui fișier se poate calcula o „amprentă”: un
+  cod de 64 de caractere.
+    - Același fișier dă mereu exact aceeași amprentă.
+    - Dacă schimbi o singură literă din fișier, amprenta se schimbă
+      complet.
+
+  Dacă aceeași diplomă e încărcată de pe două conturi diferite,
+  amprentele sunt identice. Aplicația o marchează automat:
+  „Semnalat: același fișier există pe alt cont”.
+
+DE CE E EFICIENTĂ
+  - Prinde automat fraudele evidente, fără ca un om să compare
+    sute de documente.
+  - Verificarea finală o face tot un om (la instituția care a emis
+    diploma), dar acesta primește deja cazurile suspecte semnalate.
+  - Fișierele mai mari de 10 MB sunt refuzate.
+
+
+=================================================================
+ 10. TESTUL DE POTRIVIRE
+     Metoda: Analiză multi-criteriu (sumă ponderată)
+=================================================================
+
+PROBLEMA
+  La prima vizită, atletul răspunde la un test de 10-11 întrebări:
+  ce caută, ce sport, ce obiective, pentru cine (adult, copil...),
+  ce nivel are, ce fel de antrenor preferă, când are timp, unde vrea
+  ședințele, din ce oraș e, ce buget are și ce contează cel mai mult
+  pentru el. Fiecare specialist a completat, la înregistrare, aceleași
+  informații despre el. Trebuie să-i potrivim și să explicăm de ce.
+
+  Testul se adaptează. Mai întâi atletul alege „Antrenor personal”
+  sau „Terapie pentru sportivi”, apoi primește întrebări potrivite.
+  De exemplu, la terapie e întrebat ce fel de terapie caută
+  (kinetoterapie, masaj, psihologie...).
+
+CUM FUNCȚIONEAZĂ
+  E exact cum ai alege un apartament: te uiți la preț, zonă,
+  mărime, etaj. Unele lucruri contează mai mult pentru tine, altele
+  mai puțin. Faci în minte o „notă” pentru fiecare apartament.
+  Aplicația face asta matematic, în 4 pași.
+
+  PASUL 1 - Eliminăm ce nu se potrivește deloc
+    Înainte de orice calcul, scoatem specialiștii care sigur nu
+    sunt potriviți:
+      - nu fac sportul sau serviciul ales;
+      - sunt la peste 35 km;
+      - nu lucrează cu grupa ta de vârstă. Asta e o regulă de
+        siguranță: un copil de 8 ani nu primește niciodată un
+        antrenor care lucrează doar cu adulți;
+      - sunt cu peste 30% mai scumpi decât bugetul tău.
+
+  PASUL 2 - Dăm o notă de la 0 la 1 pentru fiecare criteriu
+      - Obiective: câte dintre obiectivele tale le acoperă el?
+      - Nivel: exact nivelul tău = 1, un nivel diferență = 0,5,
+        mai mult = 0.
+      - Stil: același stil = 1, stiluri înrudite (de exemplu
+        „răbdător” și „distractiv”) = 0,6, stiluri opuse (de exemplu
+        „răbdător” și „exigent”) = 0,15.
+      - Program: câte dintre orele tale libere se suprapun cu orele
+        în care el chiar lucrează.
+      - Preț: în buget = 1, puțin peste = notă mai mică.
+      - Distanță: cu cât e mai aproape, cu atât nota e mai mare.
+      - Calitate: scorul de la punctul 5 (note, verificare,
+        disponibilitate).
+
+  PASUL 3 - Ținem cont de ce contează pentru tine
+    Fiecare criteriu are o „greutate”. Obiectivele au cea mai mare
+    greutate, apoi nivelul, stilul, programul și calitatea.
+    Criteriile pe care le-ai bifat la „ce contează cel mai mult”
+    primesc greutate DUBLĂ.
+    Nota finală e media acestor note, ținând cont de greutăți.
+    Rezultatul apare ca procent, de exemplu „Potrivire 91%”.
+
+  PASUL 4 - Păstrăm doar primii 5
+    Aplicația ține minte doar primii 5 pe măsură ce îi parcurge, în
+    loc să-i sorteze pe toți. E ca la un concurs în care te
+    interesează doar podiumul, nu clasamentul complet.
+
+  TRANSPARENȚĂ
+    Pentru fiecare rezultat, aplicația arată:
+      - cele 2 motive principale, de exemplu „lucrează exact pe
+        obiectivele tale, stil exigent și disciplinat”;
+      - punctul slab, cinstit, la „De știut”, de exemplu „programul
+        se suprapune doar parțial cu orele tale”;
+      - un tabel „Cum am calculat”, cu nota și greutatea fiecărui
+        criteriu.
+
+DE CE E EFICIENTĂ
+  - Funcționează din prima zi. O inteligență artificială care
+    „învață” ar avea nevoie de mii de programări reale ca exemple,
+    iar la început nu avem niciuna.
+  - E complet transparentă: atletul vede exact de unde vine
+    procentul.
+  - E rapidă: eliminăm majoritatea specialiștilor la pasul 1, înainte
+    de calcule.
+  - Pe viitor, din programările care au mers bine, aplicația poate
+    învăța singură ce greutăți să folosească.
+
+  SPECIALIȘTI NOI
+    Un specialist care se înscrie apare imediat în căutare și în
+    test, cu eticheta „Nou pe GIM”. Pentru că nu are încă recenzii,
+    primește nota medie a platformei (vezi punctul 5), deci nu e
+    nici dezavantajat, nici avantajat.
+
+EXEMPLU
+  Alegi: Tenis, Performanță, Avansat, stil „Exigent”, seara,
+  București și bifezi că stilul contează mult. Primești 5 antrenori,
+  fiecare cu procentul, motivele și tabelul „Cum am calculat”.
+
+
+=================================================================
+ 11. CUM SE LEAGĂ TOTUL
+=================================================================
+
+  Aplicația e împărțită în „bucăți”, fiecare cu o singură treabă:
+
+    Paginile (ce vezi în browser)
+      -> asistentul ................. punctul 1 (+ punctele 2 și 4)
+      -> căutarea ................... punctul 3 (+ punctul 2)
+      -> clasamentul ................ punctul 5
+      -> testul de potrivire ........ punctul 10 (+ punctele 4 și 5)
+      -> programările și diplomele .. punctele 6, 7, 9
+      -> securitatea ................ punctul 8, la fiecare cerere
+
+  Fiecare bucată poate fi verificată separat, iar dacă vrem să
+  schimbăm una, celelalte nu sunt afectate.
+
+  Există și o „ușă” pentru o viitoare aplicație de telefon (un API):
+  aceleași funcții ca pe site, dar în formatul de care are nevoie
+  o aplicație mobilă.
+
+
+=================================================================
+ 12. CUM ȘTIM CĂ MERGE (TESTE)
+=================================================================
+
+  Avem 19 teste automate: mici programe care folosesc aplicația ca
+  un om și verifică dacă rezultatul e cel corect. Ele verifică, de
+  exemplu, că:
+    - greșelile de scriere sunt recunoscute;
+    - asistentul trimite la medic când e cazul;
+    - cineva din Voluntari găsește antrenori din București;
+    - un copil nu primește antrenori doar pentru adulți;
+    - aceeași oră nu poate fi rezervată de două ori;
+    - o diplomă încărcată de pe două conturi e semnalată.
+
+  Se pornesc cu comanda:  python tests/test_app.py
+  (rulată din folderul gim_app)
+
+
+=================================================================
+ 13. ÎNTREBĂRI PE CARE LE-AR PUTEA PUNE JURIUL
+=================================================================
+
+DE CE N-AȚI FOLOSIT CHATGPT?
+  Ar costa bani la fiecare mesaj, ar avea nevoie de internet și ar
+  putea inventa sfaturi medicale greșite. Modelul nostru doar alege
+  ce vrea omul, iar răspunsurile sunt scrise de noi. E mai sigur,
+  gratuit și instantaneu.
+
+76% NU E PUȚIN?
+  E măsurat cinstit, pe fraze pe care modelul nu le-a văzut. La
+  întâmplare ar nimeri doar 12-13%. Când modelul nu e sigur, intră
+  regulile noastre, iar dacă nici ele nu ajută, asistentul întreabă.
+  Cu cât adunăm mai multe mesaje reale, cu atât crește procentul.
+
+CE SE ÎNTÂMPLĂ CU 100.000 DE SPECIALIȘTI?
+  Căutarea citește doar listele cuvintelor căutate (ca indexul unei
+  cărți), deci rămâne rapidă. Baza de date ar trebui mutată pe una
+  mai mare (PostgreSQL), dar codul rămâne aproape la fel.
+
+CUM VERIFICAȚI DIPLOMELE?
+  Automat verificăm tipul real al fișierului și dacă aceeași diplomă
+  apare pe mai multe conturi. Verificarea finală o face un om, la
+  instituția care a emis diploma.
+
+CUM AȚI ALES GREUTĂȚILE DIN TESTUL DE POTRIVIRE?
+  După ce contează cel mai mult pentru un sportiv: obiectivele, apoi
+  nivelul, stilul, programul și calitatea. Atletul își poate dubla
+  singur criteriile importante pentru el. Toate greutățile se văd în
+  tabelul „Cum am calculat”. Pe viitor le putem învăța din
+  programările care au mers bine.
+
+CUM CÂȘTIGAȚI BANI?
+  Doar din abonamentul plătit de specialiști. Nu luăm comision, iar
+  atletul plătește ședința direct antrenorului. Abonamentul NU
+  influențează ordinea în care apar specialiștii, ca atleții să
+  aibă încredere în recomandări.
