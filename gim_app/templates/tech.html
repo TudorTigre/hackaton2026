@@ -3,43 +3,76 @@
 {% block body %}
 <main class="page"><div class="wrap">
  <h1>Cum funcționează GIM</h1>
- <p class="lead">Cifrele de mai jos sunt calculate live, la fiecare încărcare a paginii. Toți algoritmii sunt scriși de noi în Python, fără biblioteci de machine learning sau de căutare. Detalii în <code>METODE.md</code>.</p>
+ <p class="lead">Cifrele de mai jos sunt calculate live, la fiecare încărcare a paginii. Căutarea, potrivirea, scorurile și analiza locală a textului sunt scrise de noi în Python; singurul serviciu de AI extern este Google Gemini, pentru Survey-ul dintr-o propoziție. Detalii în <code>METODE.md</code> și <code>README.md</code>.</p>
  <div class="pro">
+  <div class="box wide">
+   <h2>Arhitectură</h2><p>Aplicație Flask, randată pe server și fără JavaScript în browser, pe Vercel. Datele sunt în Postgres pe Supabase. Tot în UE.</p>
+   <table class="tt">
+    <tr><td>Bază de date</td><td>{{ db }}</td></tr>
+    <tr><td>Server</td><td>{% if region == "local" %}Rulează local (pe calculator){% else %}Vercel, regiunea {{ region }}{% if region == "fra1" %} (Frankfurt){% endif %}{% endif %} · Python + Flask</td></tr>
+    <tr><td>Mai multe copii ale aplicației</td><td>Un contor comun în baza de date (acum <b>{{ version }}</b>): când o copie salvează un specialist sau o programare, celelalte își reîncarcă datele la cererea următoare</td></tr>
+    <tr><td>Conexiuni</td><td>Pool de conexiuni prin pooler-ul Supabase (port 6543), fără „prepared statements”</td></tr>
+   </table>
+   <table class="tt" style="margin-top:12px"><tr>{% for k in counts %}<th class="num">{{ k }}</th>{% endfor %}</tr><tr>{% for v in counts.values() %}<td class="num"><b>{{ v }}</b></td>{% endfor %}</tr></table>
+  </div>
   <div class="box">
-   <h2>Căutare BM25 cu toleranță la greșeli</h2><p>Index inversat construit o dată la pornire.</p>
+   <h2>Survey dintr-o propoziție: Gemini</h2>
+   <p>Atletul scrie ce caută. {% if gemini %}<b>Gemini e activ</b> (model <code>{{ model }}</code>){% else %}<b>Gemini nu e configurat</b> (lipsește <code>GEMINI_API_KEY</code>), deci se folosește analiza locală{% endif %}.</p>
+   <table class="tt">
+    <tr><td>Ce primește Gemini</td><td>Doar propoziția: fără nume, email sau alte date ale contului</td></tr>
+    <tr><td>Ce întoarce</td><td>JSON cu schemă fixă (sport, obiective, oraș, program, stil, buget…), doar cu valori permise</td></tr>
+    <tr><td>Validare</td><td>Aceeași ca la formularul Survey: orice valoare necunoscută dispare</td></tr>
+    <tr><td>Rezervă</td><td>Fără cheie, la eroare sau după {{ timeout }} s: analiza locală (cuvinte-cheie, sport și oraș tolerante la greșeli)</td></tr>
+   </table>
+   <p style="margin:14px 0 6px"><b>Analiza locală, live</b> ({{ local_ms }} ms): „{{ sentence }}”</p>
+   <p style="margin:0">{% for u in understood %}<span class="tag" style="margin:2px 4px 2px 0;display:inline-block">{{ u }}</span>{% endfor %}</p>
+  </div>
+  <div class="box">
+   <h2>Potrivirea din Survey</h2><p>Analiză multi-criteriu (sumă ponderată). Întâi filtrele obligatorii (sport, zonă, vârstă, buget), apoi un scor de 0–100% pe criterii. Ce alege atletul la „ce contează cel mai mult” primește pondere dublă. Fiecare rezultat vine cu motivul lui.</p>
+   <table class="tt"><tr><th>Criteriu</th><th class="num">Pondere implicită</th></tr>
+    {% for label, w in criteria %}<tr><td>{{ label }}</td><td class="num">{{ w }}%</td></tr>{% endfor %}</table>
+  </div>
+  <div class="box">
+   <h2>Căutare BM25 cu toleranță la greșeli</h2><p>Index inversat, reconstruit când se schimbă specialiștii.</p>
    <table class="tt"><tr><td>Profiluri indexate</td><td class="num">{{ docs }}</td></tr>
     <tr><td>Cuvinte distincte în index</td><td class="num">{{ terms }}</td></tr>
     <tr><td>Lungime medie profil (cuvinte ponderate)</td><td class="num">{{ avgdl }}</td></tr>
     <tr><td>„kinetoterapet genunchi Iasi” (cu greșeală)</td><td class="num">{{ sample_hits }} rezultate · {{ search_ms }} ms</td></tr></table>
   </div>
   <div class="box">
-   <h2>Asistent: Naive Bayes</h2><p>Clasificator antrenat pe {{ nb_phrases }} fraze în română, 8 intenții.</p>
-   <table class="tt"><tr><td>Vocabular (cuvinte, perechi, bucăți de 4 litere)</td><td class="num">{{ nb_vocab }}</td></tr>
-    <tr><td>Acuratețe „leave-one-out” pe fraze nevăzute</td><td class="num"><b>{{ nb_acc }}%</b></td></tr>
-    <tr><td>Ghicit la întâmplare (8 intenții)</td><td class="num">12,5%</td></tr></table>
-   <table class="tt" style="margin-top:12px"><tr><th>Mesaj</th><th>Intenție</th><th class="num">Încredere</th></tr>
-    {% for t, l, p in examples %}<tr><td>{{ t }}</td><td>{{ l }}</td><td class="num">{{ p }}%</td></tr>{% endfor %}</table>
-  </div>
-  <div class="box">
-   <h2>Zona atletului: haversine</h2><p>„În zona ta” = cel mult {{ radius }} km în linie dreaptă, pe sferă. {{ cities }} orașe cunoscute.</p>
-   <table class="tt"><tr><th>Lângă Voluntari</th><th class="num">Distanță</th></tr>
-    {% for c, d in voluntari %}<tr><td>{{ c }}</td><td class="num">{{ '%.1f' % d }} km</td></tr>{% endfor %}</table>
-  </div>
-  <div class="box">
-   <h2>Scor de recomandare</h2><p>Medie bayesiană a notelor (prior {{ prior }} recenzii, media generală {{ mean }}) + semnale ponderate.</p>
+   <h2>Ordinea în căutare</h2><p>Medie bayesiană a notelor (prior {{ prior }} recenzii, media generală {{ mean }}), ca un specialist cu o singură notă de 5 să nu treacă înaintea unuia cu 80 de recenzii de 4,9. Plus semnale ponderate:</p>
    <table class="tt">{% for k, v in weights.items() %}<tr><td>{{ {'rating':'Nota ajustată bayesian','verified':'Profil verificat','availability':'Loc liber curând','match':'Potrivire cu obiectivele / textul'}[k] }}</td><td class="num">{{ (v*100)|int }}%</td></tr>{% endfor %}</table>
    <h2 style="font-size:17px;margin:18px 0 8px">Cache pentru „primul loc liber”</h2>
    <table class="tt"><tr><td>Răspunsuri din cache</td><td class="num">{{ cache.hits }}</td></tr><tr><td>Calculate</td><td class="num">{{ cache.misses }}</td></tr>
     <tr><td>Rata de reușită</td><td class="num">{{ ((cache.hits / (cache.hits + cache.misses) * 100) if (cache.hits + cache.misses) else 0)|round(1) }}%</td></tr></table>
   </div>
-  <div class="box wide">
-   <h2>Securitate</h2>
+  <div class="box">
+   <h2>Zona atletului: haversine</h2><p>„În zona ta” = cel mult {{ radius }} km în linie dreaptă, pe sfera Pământului. {{ cities }} orașe cunoscute.</p>
+   <table class="tt"><tr><th>Lângă Voluntari</th><th class="num">Distanță</th></tr>
+    {% for c, d in voluntari %}<tr><td>{{ c }}</td><td class="num">{{ '%.1f' % d }} km</td></tr>{% endfor %}</table>
+  </div>
+  <div class="box">
+   <h2>Programări, ședințe și progres</h2>
    <table class="tt">
-    <tr><td>CSRF</td><td>Token secret în fiecare formular, comparat în timp constant</td></tr>
+    <tr><td>Locuri libere</td><td>Calculate din programul de lucru al specialistului (durată + pauză); o oră nu poate fi rezervată de două ori (index unic în baza de date)</td></tr>
+    <tr><td>Pachet de 4 ședințe</td><td>Toate cele 4 ore se rezervă într-o singură tranzacție: ori toate, ori niciuna</td></tr>
+    <tr><td>Statusul ședinței</td><td>Programată → Ținută / Neprezentare, marcat de specialist doar după ce ședința a început</td></tr>
+    <tr><td>Recenzii</td><td>Doar după o ședință ținută, una pe ședință; nota din profil vine din recenziile reale</td></tr>
+    <tr><td>Evaluare</td><td>{% for sec, cats in eval_cats.items() %}{{ 'Antrenori' if sec == 'tr' else 'Terapeuți' }}: {{ cats.values()|join(', ') }}{% if not loop.last %} · {% endif %}{% endfor %}. Statusuri: {% for k, v in EVAL_STATUS.items() %}<span class="pd p-{{ k }}" style="width:14px;height:14px"></span> {{ v[1] }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+   </table>
+  </div>
+  <div class="box wide">
+   <h2>Securitate și date personale</h2>
+   <table class="tt">
+    <tr><td>Parole</td><td>Doar hash scrypt, niciodată în clar; același timp de răspuns pentru conturi existente și inexistente</td></tr>
     <tr><td>Fără JavaScript + CSP <code>script-src 'none'</code></td><td>Browserul refuză orice script injectat: atacurile XSS nu pot rula</td></tr>
-    <tr><td>Rate limiting (token bucket)</td><td>Asistent: 12 mesaje în rafală, apoi 1 la 2 s · Programări: 6, apoi 1 la 20 s</td></tr>
-    <tr><td>SQL parametrizat + index unic</td><td>Fără SQL injection; aceeași oră nu poate fi rezervată de două ori, nici la cereri simultane</td></tr>
-    <tr><td>Documente: magic bytes + SHA-256</td><td>Tipul real al fișierului e citit din conținut; aceeași diplomă pe două conturi e semnalată</td></tr>
+    <tr><td>CSRF</td><td>Token secret în fiecare formular, comparat în timp constant</td></tr>
+    <tr><td>Rate limiting (token bucket)</td><td>Login: 8 încercări, apoi 1 la 10 s · Survey din propoziție: 12, apoi 1 la 2 s · Programări: 6, apoi 1 la 20 s</td></tr>
+    <tr><td>SQL parametrizat + Row-Level Security</td><td>Fără SQL injection; în Supabase tabelele nu pot fi citite prin API-ul public</td></tr>
+    <tr><td>Confirmarea emailului</td><td>Link cu token aleator; în baza de date doar hash-ul SHA-256. Până la confirmare: fără programări, plăți sau mesaje</td></tr>
+    <tr><td>Documente</td><td>Tipul real citit din conținut (PDF, poze, DOCX, ODT, RTF, TXT); Word cu macro-uri respins; aceeași diplomă pe două conturi e semnalată (SHA-256). Le văd doar adminul și autorul</td></tr>
+    <tr><td>Poze de profil</td><td>Redesenate cu Pillow (320 px, JPEG nou): dispar metadatele, inclusiv locația GPS</td></tr>
+    <tr><td>GDPR</td><td>Acord explicit pentru datele de sănătate, Termeni și Confidențialitate, „Șterge-mi contul” șterge tot într-o singură tranzacție</td></tr>
    </table>
   </div>
  </div>
