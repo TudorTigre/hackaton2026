@@ -109,7 +109,7 @@ def test_login_required():
     r = c.get("/")
     assert r.status_code == 302 and r.location.endswith("/bun-venit")          # vizitator nou: bun venit
     page = c.get("/bun-venit").get_data(as_text=True)
-    assert "Get in Motion" in page and "Get started" in page and "/cont-nou" in page
+    assert "Get in Motion" in page and "Începe acum" in page and "/cont-nou" in page
     for url in ["/start", "/survey?sec=tr", "/specialist/1", "/asistent", "/tehnic", "/programari", "/inbox", "/admin"]:
         r = c.get(url)
         assert r.status_code == 302 and "/login" in r.location, url        # fără cont → login

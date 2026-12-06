@@ -451,3 +451,9 @@ span.btn{display:inline-flex;align-items:center;justify-content:center;cursor:de
  .trust{display:none}
  .demo-note{padding:10px 16px 0}
 }
+/* profil pe telefon: avatar sus, cifrele pe un rând */
+@media(max-width:600px){
+ .ph{align-items:start}
+ .qs span{display:block;line-height:1.35}
+ .qs b{font-size:17px}
+}

@@ -6,7 +6,7 @@
  <p class="lead">Spune-ne pe scurt ce cauți, sau alege serviciul și completează Survey-ul. Îți arătăm specialiștii potriviți, cu motivul pentru fiecare.</p>
  <form class="aiq" id="ai" method="post" action="{{ url_for('quiz_from_text') }}">{{ csrf_field() }}
   <label for="aitext"><b>Spune-ne într-o propoziție</b>{% if ai %} <span class="aib">AI · Gemini</span>{% endif %}</label>
-  <textarea class="inp" id="aitext" name="text" maxlength="500" rows="3" required placeholder="ex. Am 35 de ani, mă doare genunchiul după alergat și caut pe cineva răbdător în Cluj, seara, până în 150 de lei."></textarea>
+  <textarea class="inp" id="aitext" name="text" maxlength="500" rows="4" required placeholder="ex. Am 35 de ani, mă doare genunchiul după alergat și caut pe cineva răbdător în Cluj, seara, până în 150 de lei."></textarea>
   {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
   <div class="aif"><button class="btn" type="submit">Găsește-mi specialistul</button><small>Completăm Survey-ul în locul tău; poți corecta răspunsurile după. Trimitem doar propoziția, fără numele sau emailul tău.</small></div>
  </form>
