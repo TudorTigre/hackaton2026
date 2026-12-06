@@ -627,7 +627,7 @@ def test_profile_picture():
     img = athlete.get(s.pic)
     assert img.status_code == 200 and img.mimetype == "image/jpeg"
     assert Image.open(io.BytesIO(img.data)).size == (accounts.AVATAR_PX, accounts.AVATAR_PX)   # tăiată pătrat, micșorată
-    for url in [f"/specialist/{s.id}", f"/specialist/{s.id}/programare", "/?sec=tr&skip=1"]:
+    for url in [f"/specialist/{s.id}", f"/specialist/{s.id}/programare", "/?sec=tr&skip=1&n=2000"]:
         assert s.pic in athlete.get(url).get_data(as_text=True).replace("&amp;", "&"), url
     assert s.pic in coach.get("/specialisti").get_data(as_text=True)                          # meniul de sus
     athlete.post("/cont/poza", data={"poza": (io.BytesIO(_png(300, 900, (0, 90, 200))), "a.png")},
@@ -931,3 +931,15 @@ def test_login_limit_per_visitor_on_vercel(monkeypatch):
     other = c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password()}, headers={"X-Real-IP": "2.2.2.2"})
     assert "Prea multe" in blocked.get_data(as_text=True) and other.status_code == 302
     app_module.LOGIN_LIMIT.state.clear()
+
+
+def test_search_pagination():
+    """Căutarea arată 20 de carduri, apoi „Arată încă 20” (cu filtrele păstrate)."""
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    page = c.get("/?sec=tr&skip=1").get_data(as_text=True)
+    assert page.count('class="card"') == 20 and "Arată încă 20" in page and "20 din" in page
+    more = re.search(r'href="(/\?[^"]*n=40[^"]*)"', page).group(1).replace("&amp;", "&")
+    assert "sec=tr" in more and more.endswith("#c21")
+    assert c.get(more.split("#")[0]).get_data(as_text=True).count('class="card"') == 40
+    assert c.get("/?sec=tr&n=abc").status_code == 200

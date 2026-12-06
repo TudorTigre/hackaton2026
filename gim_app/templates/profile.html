@@ -9,7 +9,7 @@
  <div class="panel">
   <div class="ph">{{ av(s.initials, s.pic) }}<div><h2>{{ s.name }}</h2><div style="color:var(--mu)">{{ s.role }} · {{ s.dom }} · {{ s.city }}</div>
    {% if s.ver %}<span class="badge">{{ badge() }} Profil verificat</span>{% else %}<span class="badge p">Verificare în curs</span>{% endif %}{% if s.demo %} <span class="badge p">Profil demonstrativ</span>{% endif %}</div></div>
-  {% if s.demo %}<p class="hint" style="margin:10px 0 0">Profil demonstrativ: persoana, diplomele și recenziile sunt fictive, ca să poți încerca GIM. Nu răspunde la mesaje.</p>{% endif %}
+  {% if s.demo %}<p class="demo-note">Profil demonstrativ: persoana, diplomele și recenziile sunt fictive, ca să poți încerca GIM. Nu răspunde la mesaje.</p>{% endif %}
   <div class="qs">{% if s.revs %}<div><b>★ {{ s.rate }}</b><span>{{ s.revs }} recenzii · scor ajustat {{ bayes }}</span></div>{% else %}<div><b>Nou</b><span>pe GIM</span></div>{% endif %}<div><b>{{ s.years }} ani</b><span>experiență</span></div><div><b>{{ s.price }} lei</b><span>ședință 60 min</span></div><div><b>{{ nf.label.split(',')[0] if nf else '—' }}</b><span>primul loc liber</span></div></div>
   <div class="sc">
    <p style="margin:0">{{ s.about or 'Fiecare client primește o evaluare inițială și un plan pe obiective măsurabile.' }}</p>

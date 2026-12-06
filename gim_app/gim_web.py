@@ -215,6 +215,9 @@ def run_search(a):
     return rows, roles, f
 
 
+PAGE = 20                                               # carduri pe pagină în căutare
+
+
 @app.get("/")
 def home():
     if request.args.get("skip"):
@@ -223,7 +226,13 @@ def home():
         return redirect(url_for("start"))               # la prima vizită: alegi serviciul, apoi Survey-ul
     rows, roles, f = run_search(request.args)
     counts = {k: (sum(1 for s in SPECIALISTS if s.sec == k), len(SEC[k]["dom"])) for k in SEC}
-    return render_template("search.html", rows=rows, roles=roles, cities=CITIES, f=f, counts=counts, view="cauta")
+    raw_n = request.args.get("n", "")
+    shown = min(max(int(raw_n), PAGE), 2000) if raw_n.isdigit() else PAGE     # câte carduri arătăm (paginare)
+    more_args = request.args.to_dict(flat=False)
+    more_args["n"] = [str(shown + PAGE)]
+    more = url_for("home", **more_args) + f"#c{shown + 1}" if len(rows) > shown else None
+    return render_template("search.html", rows=rows[:shown], total=len(rows), more=more, roles=roles, cities=CITIES, f=f,
+                           counts=counts, view="cauta")
 
 
 # ---------- Survey (fost „Test de potrivire”) ----------
