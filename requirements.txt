@@ -1,0 +1,1 @@
+-r gim_app/requirements.txt

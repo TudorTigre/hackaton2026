@@ -8,8 +8,8 @@ import store
 store.DB_PATH = Path(tempfile.mkdtemp()) / "test.db"
 import accounts, assistant, data, geo, inbox, matching, nlu, ranking, security
 from werkzeug.datastructures import MultiDict
-import app as app_module
-from app import app
+import gim_web as app_module
+from gim_web import app
 from data import BY_ID, SPECIALISTS
 from search_engine import INDEX
 from textutil import damerau

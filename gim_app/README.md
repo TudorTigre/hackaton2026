@@ -20,7 +20,8 @@ Teste: `python -m pytest -q tests`.
 
 | Fișier | Ce face |
 | --- | --- |
-| `app.py` | Paginile (rutele Flask), API-ul JSON și pagina `/tehnic` pentru juriu |
+| `app.py` | Punctul de intrare (Vercel): pornește `gim_web.py`; dacă aplicația nu poate porni, arată pe pagină motivul (fără parole) în loc de eroarea 500 |
+| `gim_web.py` | Paginile (rutele Flask), API-ul JSON și pagina `/tehnic` pentru juriu |
 | `data.py` | Sporturi, tipuri de specialiști, profilul de potrivire și cei 540 de specialiști fictivi (432 traineri, 108 terapeuți) |
 | `matching.py` | Survey-ul de potrivire: filtre obligatorii + analiză multi-criteriu (sumă ponderată) + explicații |
 | `nlu.py` | Recunoașterea sporturilor cu greșeli de scriere (folosită de analiza locală) și clasificatorul Naive Bayes al vechiului asistent |
