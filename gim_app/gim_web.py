@@ -108,7 +108,7 @@ def sync_shared_state() -> None:
         _seen_version[0] = v
 
 
-PUBLIC = {"login", "register", "static", "terms", "privacy", "welcome", "confirm_email"}  # singurele pagini disponibile fără cont
+PUBLIC = {"login", "register", "static", "terms", "privacy", "contact", "welcome", "confirm_email"}  # singurele pagini disponibile fără cont
 # Până își confirmă emailul, contul nou nu poate face programări, plăti sau scrie mesaje.
 # (Specialistul își poate completa profilul și trimite documentele: altfel cererea lui nu ajunge la admin.)
 NEEDS_EMAIL = {"book", "pay", "message_specialist", "inbox_thread", "review"}
@@ -901,6 +901,14 @@ def welcome():
 @app.get("/termeni")
 def terms():
     return render_template("terms.html", view="")
+
+
+SUPPORT_EMAIL = "gim1.suport@gmail.com"
+
+
+@app.get("/contact")
+def contact():
+    return render_template("contact.html", view="", mail=SUPPORT_EMAIL)
 
 
 @app.get("/confidentialitate")

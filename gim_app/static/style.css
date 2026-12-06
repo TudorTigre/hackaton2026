@@ -457,3 +457,8 @@ span.btn{display:inline-flex;align-items:center;justify-content:center;cursor:de
  .qs span{display:block;line-height:1.35}
  .qs b{font-size:17px}
 }
+/* pagina Contact */
+.contact h1{margin-top:8px}.contact .lead{color:var(--mu);margin:6px 0 22px}
+.box.ct{display:block;text-decoration:none;color:inherit;margin-bottom:12px;transition:border-color .2s,transform .2s}
+.box.ct:hover{border-color:var(--ac);transform:translateY(-1px)}
+.box.ct b{display:block;font-size:17px}.box.ct span{display:block;margin-top:4px;color:var(--mu)}

@@ -40,6 +40,6 @@
 </div></header>
 {% if me_user and not me_user.email_ok and request.endpoint not in ('verify_email', 'confirm_email') %}<div class="wrap"><div class="vbanner">Confirmă-ți adresa de email ca să poți face programări și trimite mesaje. <a href="{{ url_for('verify_email') }}">Confirmă acum</a></div></div>{% endif %}
 {% block body %}{% endblock %}
-<footer class="wrap" style="padding:24px 16px 32px;color:var(--mu);font-size:13px">GIM — Get in Motion · prototip de hackathon · <a href="{{ url_for('terms') }}">Termeni</a> · <a href="{{ url_for('privacy') }}">Confidențialitate</a>{% if me_user %} · <a href="{{ url_for('tech') }}">Cum funcționează (tehnic)</a> · <a href="{{ url_for('api_search') }}">API</a>{% endif %}</footer>
+<footer class="wrap" style="padding:24px 16px 32px;color:var(--mu);font-size:13px">GIM — Get in Motion · prototip de hackathon · <a href="{{ url_for('terms') }}">Termeni</a> · <a href="{{ url_for('privacy') }}">Confidențialitate</a>{% if me_user %} · <a href="{{ url_for('tech') }}">Cum funcționează (tehnic)</a> · <a href="{{ url_for('api_search') }}">API</a>{% endif %} · <a href="{{ url_for('contact') }}">Contact</a></footer>
 </body>
 </html>

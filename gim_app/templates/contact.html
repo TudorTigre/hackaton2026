@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Contact — GIM{% endblock %}
+{% block body %}
+<main class="page"><div class="wrap contact" style="max-width:640px">
+ <h1>Contact</h1>
+ <p class="lead">GIM e un prototip în lucru. Orice problemă sau idee ne ajută să-l facem mai bun.</p>
+ <a class="box ct" href="mailto:{{ mail }}?subject=Problem%C4%83%20GIM"><b>🐞 Raportează o problemă</b><span>Ceva nu merge sau arată ciudat? Spune-ne pe ce pagină erai și ce ai apăsat.</span></a>
+ <a class="box ct" href="mailto:{{ mail }}?subject=Propunere%20GIM"><b>💡 Trimite o propunere</b><span>O funcție care ți-ar prinde bine, un sport care lipsește, orice idee.</span></a>
+ <p class="hint">Ne poți scrie și direct la <a href="mailto:{{ mail }}">{{ mail }}</a>. Răspundem în 1–2 zile lucrătoare.</p>
+</div></main>
+{% endblock %}

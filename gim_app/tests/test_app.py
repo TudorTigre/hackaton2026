@@ -943,3 +943,11 @@ def test_search_pagination():
     assert "sec=tr" in more and more.endswith("#c21")
     assert c.get(more.split("#")[0]).get_data(as_text=True).count('class="card"') == 40
     assert c.get("/?sec=tr&n=abc").status_code == 200
+
+
+def test_contact_page_is_public_and_linked():
+    c = app.test_client()
+    page = c.get("/contact").get_data(as_text=True)
+    assert "mailto:gim1.suport@gmail.com?subject=Problem" in page and "Propunere" in page
+    assert 'href="/contact"' in c.get("/bun-venit").get_data(as_text=True)
+    assert 'href="/contact"' in c.get("/termeni").get_data(as_text=True)
