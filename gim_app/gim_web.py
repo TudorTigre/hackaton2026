@@ -995,8 +995,9 @@ def admin():
         d["user"] = owners.get(d["owner"])
     counts = {r: sum(1 for u in users if u["role"] == r) for r in accounts.ROLES}
     test_specs = [BY_ID[u["spec_id"]] for u in users if u["role"] == "specialist" and u["spec_id"] in BY_ID]
+    test_athletes = [u for u in users if u["role"] == "user"]
     return render_template("admin.html", users=users, docs=docs, counts=counts, st=store.stats(), view="admin",
-                           test_specs=test_specs, doc_owners={d["owner"] for d in docs},
+                           test_specs=test_specs, test_athletes=test_athletes, doc_owners={d["owner"] for d in docs},
                            demo_specs=sum(1 for s in SPECIALISTS if s.demo), msg=request.args.get("msg"))
 
 
@@ -1043,8 +1044,9 @@ def document_file(doc_id):
 @role_required("admin")
 def admin_test_booking():
     """Pentru prezentări: o ședință de ieri între un atlet și un specialist, gata de marcat „Ținută”."""
-    athlete = next((u for u in accounts.all_users() if u["email"] == accounts.normalize_email(request.form.get("atlet", ""))
-                    and u["role"] == "user"), None)
+    pick = request.form.get("atlet", "")
+    athlete = next((u for u in accounts.all_users() if u["role"] == "user" and
+                    (str(u["id"]) == pick or u["email"] == accounts.normalize_email(pick))), None)
     spec = BY_ID.get(int(request.form["specialist"])) if request.form.get("specialist", "").isdigit() else None
     if not athlete or not spec or spec.demo:
         return redirect(url_for("admin", msg="Alege un atlet cu cont (după email) și un specialist cu cont.") + "#test")
@@ -1055,8 +1057,9 @@ def admin_test_booking():
                 {a: "up", b_: "same", c: "up", d: "up"}, {a: "up", b_: "up", c: "same", d: "up"}]
         made = store.add_test_history(f"u{athlete['id']}", spec, athlete["name"], plan)
     when_ = store.create_test_booking(f"u{athlete['id']}", spec, athlete["name"])
-    msg = (f"Ședință de test creată: {athlete['name']} la {spec.name}, {when_}. "
-           "Specialistul o poate marca acum „Ținută” din panoul lui.") if when_ else "Nu am găsit niciun loc liber în ultima săptămână."
+    msg = (f"Gata: în panoul lui {spec.name} apar acum o ședință de ieri ({when_}) cu {athlete['name']}, de marcat „Ținută” "
+           "și de evaluat, plus 2 programări viitoare. Intră cu contul specialistului → Panou → Programările tale.") \
+        if when_ else "Nu am găsit niciun loc liber în ultima săptămână."
     if made:
         msg += f" Plus {made} ședințe trecute deja evaluate (vezi „Progresul meu” la atlet)."
     return redirect(url_for("admin", msg=msg) + "#test")

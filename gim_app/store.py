@@ -349,20 +349,40 @@ def set_booking_status(sid, bid, status) -> dict | None:
     return dict(b, status=status)
 
 
-def create_test_booking(owner, s: Specialist, name) -> str | None:
-    """Pentru prezentări: o ședință de ieri, încă nemarcată, ca fluxul ținută → recenzie să poată fi arătat pe loc.
-    Doar adminul o poate crea. Întoarce data și ora, sau None dacă nu e niciun loc liber."""
+def create_test_booking(owner, s: Specialist, name, upcoming: int = 2) -> str | None:
+    """Pentru prezentări (doar adminul): panoul specialistului arată ca la un specialist real.
+    - o ședință de ieri, încă nemarcată: specialistul o marchează „Ținută” și o evaluează pe loc;
+    - `upcoming` programări în zilele următoare, în orele lui libere.
+    Întoarce data și ora ședinței de ieri, sau None dacă nu e niciun loc liber în ultima săptămână."""
     booked = booked_slots(s.id)
-    for back in range(1, 8):
-        d = (today() - timedelta(days=back)).isoformat()
-        for h in range(s.start, s.end):
-            if (d, h) not in booked:
-                with db() as con:
-                    con.execute("INSERT INTO bookings(owner,sid,day,hour,service,price,name,created) VALUES(?,?,?,?,?,?,?,?)",
-                                (owner, s.id, d, h, "Ședință de test", s.price, name, now().isoformat()))
-                    _changed(con)
-                return f"{d}, ora {h}:00"
-    return None
+    made = None
+    for back in range(1, 8):                                       # ședința trecută, de evaluat
+        d = today() - timedelta(days=back)
+        start, end = s.hours.get(js_day(d), (s.start, s.end))
+        h = next((h for h in range(start, end) if (d.isoformat(), h) not in booked), None)
+        if h is not None:
+            _insert_test(owner, s, name, d.isoformat(), h, "Ședință de test")
+            booked.add((d.isoformat(), h))
+            made = f"{d.isoformat()}, ora {h}:00"
+            break
+    for i in range(1, 15):                                         # programările viitoare
+        if upcoming <= 0:
+            break
+        free = [x["h"] for x in (slots(s, i, booked) or []) if not x["taken"]]
+        if free:
+            d = (today() + timedelta(days=i)).isoformat()
+            h = free[len(free) // 2]
+            _insert_test(owner, s, name, d, h, "Ședință de test (viitoare)")
+            booked.add((d, h))
+            upcoming -= 1
+    return made
+
+
+def _insert_test(owner, s, name, day, hour, service) -> None:
+    with db() as con:
+        con.execute("INSERT INTO bookings(owner,sid,day,hour,service,price,name,created,payment) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (owner, s.id, day, hour, service, s.price, name, now().isoformat(), "numerar"))
+        _changed(con)
 
 
 def add_review(owner, bid, stars, text) -> str | None:
