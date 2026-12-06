@@ -455,10 +455,15 @@ def test_admin_test_booking():
     demo = next(s for s in SPECIALISTS if s.demo)
     r = admin.post("/admin/sedinta-test", data={"atlet": "atlet@gim.ro", "specialist": str(demo.id)})
     assert "specialist+cu+cont" in r.location.replace("%20", "+")                              # profil demo: refuzat
-    r = admin.post("/admin/sedinta-test", data={"atlet": "atlet@gim.ro", "specialist": str(sid)})
-    assert "Ședință de test creată" in admin.get(r.location.split("#")[0]).get_data(as_text=True)
-    b = [x for x in store.bookings_for_spec(sid) if x["service"] == "Ședință de test" and x["status"] == "programata"][-1]
-    assert store.started(b)
+    atlet_id = accounts.authenticate("atlet@gim.ro", accounts.demo_password())["id"]
+    assert f'value="{atlet_id}"' in admin.get("/admin").get_data(as_text=True)          # atletul se alege din listă
+    r = admin.post("/admin/sedinta-test", data={"atlet": str(atlet_id), "specialist": str(sid)})
+    assert "2 programări viitoare" in admin.get(r.location.split("#")[0]).get_data(as_text=True)
+    mine = [x for x in store.bookings_for_spec(sid) if x["service"].startswith("Ședință de test") and x["status"] == "programata"]
+    b = [x for x in mine if store.started(x)][-1]
+    assert len([x for x in mine if not store.started(x)]) >= 2                              # și programări viitoare
+    panel = coach.get("/specialisti").get_data(as_text=True)
+    assert f'id="b{b["id"]}"' in panel and "A avut loc ședința?" in panel and "Ședință de test (viitoare)" in panel
     coach.post(f"/specialisti/programari/{b['id']}", data={"status": "tinuta"})
     assert "msg=" in athlete.post(f"/programari/{b['id']}/recenzie", data={"stele": "5", "text": "Demo"}).location
 
