@@ -4,11 +4,11 @@ Notificările apar imediat. Dacă specialistul bifează în panou „Fără mesa
 programului”, se folosește LIVRAREA AMÂNATĂ: mesajul se salvează imediat, dar notificarea către el devine
 vizibilă abia la începutul următorului interval din programul lui (deliver_at). Atletul poate scrie oricând.
 """
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import accounts
 import store
-from data import BY_ID
+from data import BY_ID, MONTHS
 
 
 def init_inbox() -> None:
@@ -59,7 +59,7 @@ def quiet_hours_on(acc) -> bool:
 
 # ---------- notificări ----------
 
-ICONS = {"message": "✉", "booking": "📅", "cancel": "✕", "verify": "✓", "welcome": "★", "reject": "!"}
+ICONS = {"evaluate": "📝", "message": "✉", "booking": "📅", "cancel": "✕", "verify": "✓", "welcome": "★", "reject": "!"}
 
 
 def notify(user_id, kind, text, link=None, quiet_for_spec=None) -> None:
@@ -176,8 +176,36 @@ def _auto_reply(conv, s) -> None:
     notify(conv["user_id"], "message", "Ai un răspuns automat în Inbox", f"/inbox/{conv['id']}")
 
 
+def remind_evaluations(user) -> None:
+    """Fără cron (Vercel nu ține procese pornite): la fiecare vizită a specialistului verificăm ședințele încheiate.
+    Pentru fiecare ședință terminată și neevaluată trimitem o singură notificare, care duce la ea în panou."""
+    sid = user.get("spec_id")
+    if user["role"] != "specialist" or not sid:
+        return
+    now = store.now()
+    due = []
+    for b in store.bookings_for_spec(sid):
+        end = datetime.combine(date.fromisoformat(b["day"]), datetime.min.time(), store.TZ).replace(hour=b["hour"]) \
+            + timedelta(hours=1)
+        if end <= now and (b["status"] == "programata" or (b["status"] == "tinuta" and not b["evaluated"])):
+            due.append(b)
+    if not due:
+        return
+    with store.db() as con:
+        sent = {r["link"] for r in con.execute(
+            "SELECT link FROM notifications WHERE user_id=? AND kind='evaluate'", (user["id"],))}
+    for b in due:
+        link = f"/specialisti#b{b['id']}"
+        if link in sent:
+            continue
+        d = date.fromisoformat(b["day"])
+        notify(user["id"], "evaluate", f"Ședința cu {b['name']} din {d.day} {MONTHS[d.month - 1]}, ora {b['hour']}:00 "
+               "s-a încheiat. Confirmă că a avut loc și evaluează atletul.", link)
+
+
 def unread(user) -> dict:
     """Numărul de mesaje necitite și de notificări livrate necitite, pentru insignele din meniu."""
+    remind_evaluations(user)
     now = store.now().isoformat()
     with store.db() as con:
         n = con.execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND read=0 AND deliver_at<=?",

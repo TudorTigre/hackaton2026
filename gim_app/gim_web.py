@@ -977,6 +977,7 @@ def message_specialist(sid):
 @role_required("user", "specialist", "admin")
 def notifications():
     user = accounts.current_user()
+    inbox.remind_evaluations(user)                       # ședințele încheiate apar în listă chiar de la prima vizită
     items, waiting = inbox.notifications(user["id"])
     inbox.mark_notifications_read(user["id"])
     return render_template("notifications.html", items=items, waiting=waiting, icons=inbox.ICONS, view="notificari")

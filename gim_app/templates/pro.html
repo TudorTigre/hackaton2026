@@ -63,7 +63,7 @@
   <div class="box">
    <h2 id="programari">Programările tale</h2><p>Se fac automat în orele tale libere. Le vezi aici și primești notificare în programul tău.</p>
    {% for b, w, past in upcoming %}
-   <div class="bk{{ ' past' if past and b.status != 'programata' }}" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ w.short }} {{ w.num }}</span><b style="font-size:19px">{{ '%02d' % w.hour }}:00</b></div><div><h3>{{ b.name }}</h3><p>{{ b.service }} · {{ b.price }} lei · {{ 'plătit cu cardul (simulat)' if b.paid else 'card, neplătit încă' if b.payment == 'card' else 'numerar la ședință' }}</p>{% if b.place %}<p>📍 {{ PLACES[b.place] }}</p>{% endif %}
+   <div id="b{{ b.id }}" class="bk{{ ' past' if past and b.status != 'programata' }}" style="grid-template-columns:76px minmax(0,1fr)"><div class="dt"><span>{{ w.short }} {{ w.num }}</span><b style="font-size:19px">{{ '%02d' % w.hour }}:00</b></div><div><h3>{{ b.name }}</h3><p>{{ b.service }} · {{ b.price }} lei · {{ 'plătit cu cardul (simulat)' if b.paid else 'card, neplătit încă' if b.payment == 'card' else 'numerar la ședință' }}</p>{% if b.place %}<p>📍 {{ PLACES[b.place] }}</p>{% endif %}
     {% if b.status == 'tinuta' %}<span class="ok">✓ Ținută</span>
      {% if b.evaluated %} · <a href="{{ url_for('evaluate', bid=b.id) }}">evaluată ✓ (modifică)</a>{% else %}<p style="margin:8px 0 0"><a class="btn" href="{{ url_for('evaluate', bid=b.id) }}">Evaluează ședința</a></p>{% endif %}
     {% elif b.status == 'neprezentare' %}<span class="stx no">✕ Neprezentare</span>
