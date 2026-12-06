@@ -28,12 +28,12 @@
  </div>
  <div class="box" id="test" style="margin-bottom:16px">
   <h2>Ședință de test pentru prezentare</h2>
-  <p>Umple panoul unui specialist cu cont: o ședință de ieri, încă nemarcată, și 2 programări viitoare cu atletul ales. Astfel poți arăta pe loc fluxul complet: specialistul marchează ședința „Ținută” și îl evaluează pe atlet, iar atletul lasă o recenzie și își vede progresul.</p>
+  <p>Umple panoul unui specialist cu cont: 3 ședințe la date aleatorii din ultimele 2 săptămâni, încă nemarcate, cu atletul ales. Astfel poți arăta pe loc fluxul complet: specialistul marchează ședința „Ținută” și îl evaluează pe atlet, iar atletul lasă o recenzie și își vede progresul.</p>
   {% if test_specs and test_athletes %}
   <form method="post" action="{{ url_for('admin_test_booking') }}" class="tform">{{ csrf_field() }}
    <select name="atlet" required aria-label="Atletul">{% for u in test_athletes %}<option value="{{ u.id }}">{{ u.name }} · {{ u.email }}</option>{% endfor %}</select>
    <select name="specialist" required aria-label="Specialistul">{% for s in test_specs %}<option value="{{ s.id }}">{{ s.name }} · {{ s.role }}</option>{% endfor %}</select>
-   <label class="tg"><input type="checkbox" name="istoric" value="1" checked> și 4 ședințe trecute deja evaluate (pentru tabelul de progres)</label>
+   <label class="tg"><input type="checkbox" name="istoric" value="1" checked> și 4 ședințe mai vechi, deja evaluate (pentru tabelul de progres)</label>
    <button class="btn" type="submit">Creează ședința de test</button>
   </form>
   {% else %}<p class="hint">Mai întâi e nevoie de un cont de atlet și de un specialist cu cont și profil completat.</p>{% endif %}

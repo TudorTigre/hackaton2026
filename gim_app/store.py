@@ -12,6 +12,7 @@ import hashlib
 import secrets
 import json
 import os
+import random
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -349,32 +350,30 @@ def set_booking_status(sid, bid, status) -> dict | None:
     return dict(b, status=status)
 
 
-def create_test_booking(owner, s: Specialist, name, upcoming: int = 2) -> str | None:
-    """Pentru prezentări (doar adminul): panoul specialistului arată ca la un specialist real.
-    - o ședință de ieri, încă nemarcată: specialistul o marchează „Ținută” și o evaluează pe loc;
-    - `upcoming` programări în zilele următoare, în orele lui libere.
-    Întoarce data și ora ședinței de ieri, sau None dacă nu e niciun loc liber în ultima săptămână."""
-    booked = booked_slots(s.id)
-    made = None
-    for back in range(1, 8):                                       # ședința trecută, de evaluat
+def random_past_slots(s: Specialist, n: int, newest: int, oldest: int, booked: set | None = None) -> list:
+    """`n` ore libere la date aleatorii din trecut (între `newest` și `oldest` zile în urmă), doar în zilele
+    și orele de lucru ale specialistului, în ordine cronologică. Folosit pentru ședințele de test."""
+    booked = booked_slots(s.id) if booked is None else booked
+    pool = []
+    for back in range(newest, oldest + 1):
         d = today() - timedelta(days=back)
+        if js_day(d) not in s.days:
+            continue
         start, end = s.hours.get(js_day(d), (s.start, s.end))
-        h = next((h for h in range(start, end) if (d.isoformat(), h) not in booked), None)
-        if h is not None:
-            _insert_test(owner, s, name, d.isoformat(), h, "Ședință de test")
-            booked.add((d.isoformat(), h))
-            made = f"{d.isoformat()}, ora {h}:00"
-            break
-    for i in range(1, 15):                                         # programările viitoare
-        if upcoming <= 0:
-            break
-        free = [x["h"] for x in (slots(s, i, booked) or []) if not x["taken"]]
+        free = [h for h in range(start, end) if (d.isoformat(), h) not in booked]
         if free:
-            d = (today() + timedelta(days=i)).isoformat()
-            h = free[len(free) // 2]
-            _insert_test(owner, s, name, d, h, "Ședință de test (viitoare)")
-            booked.add((d, h))
-            upcoming -= 1
+            pool.append((d.isoformat(), random.choice(free)))
+    picked = sorted(random.sample(pool, min(n, len(pool))))
+    booked.update(picked)
+    return picked
+
+
+def create_test_booking(owner, s: Specialist, name, count: int = 3) -> list:
+    """Pentru prezentări (doar adminul): `count` ședințe la date aleatorii din ultimele 2 săptămâni, încă nemarcate.
+    Specialistul le marchează „Ținută” și îl evaluează pe atlet pe loc. Întoarce lista (zi, oră) create."""
+    made = random_past_slots(s, count, newest=1, oldest=14)
+    for d, h in made:
+        _insert_test(owner, s, name, d, h, "Ședință de test")
     return made
 
 
@@ -631,14 +630,10 @@ def evaluations(owner, sid=None) -> list:
 
 
 def add_test_history(owner, s: Specialist, name, plan: list) -> int:
-    """Pentru prezentări: ședințe trecute, ținute și deja evaluate (una pe săptămână), ca progresul să aibă ce arăta.
-    `plan` = o listă de evaluări {categorie: status}, de la cea mai veche la cea mai nouă."""
-    booked, made = booked_slots(s.id), 0
-    for i, statuses in enumerate(plan):
-        d = (today() - timedelta(days=7 * (len(plan) - i) + 1)).isoformat()
-        h = next((h for h in range(s.start, s.end) if (d, h) not in booked), None)
-        if h is None:
-            continue
+    """Pentru prezentări: ședințe trecute, ținute și deja evaluate, la date aleatorii între acum 2 săptămâni și
+    acum 2 luni, ca progresul să aibă ce arăta. `plan` = evaluările {categorie: status}, de la cea mai veche."""
+    made = 0
+    for (d, h), statuses in zip(random_past_slots(s, len(plan), newest=15, oldest=60), plan):
         with db() as con:
             bid = con.execute("INSERT INTO bookings(owner,sid,day,hour,service,price,name,created,status) "
                               "VALUES(?,?,?,?,?,?,?,?,'tinuta') RETURNING id",

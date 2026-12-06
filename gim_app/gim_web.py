@@ -1043,7 +1043,7 @@ def document_file(doc_id):
 @app.post("/admin/sedinta-test")
 @role_required("admin")
 def admin_test_booking():
-    """Pentru prezentări: o ședință de ieri între un atlet și un specialist, gata de marcat „Ținută”."""
+    """Pentru prezentări: ședințe la date aleatorii din trecut între un atlet și un specialist, gata de marcat „Ținută”."""
     pick = request.form.get("atlet", "")
     athlete = next((u for u in accounts.all_users() if u["role"] == "user" and
                     (str(u["id"]) == pick or u["email"] == accounts.normalize_email(pick))), None)
@@ -1056,10 +1056,12 @@ def admin_test_booking():
         plan = [{a: "down", b_: "same", c: "down", d: "same"}, {a: "same", b_: "same", c: "up", d: "up"},
                 {a: "up", b_: "same", c: "up", d: "up"}, {a: "up", b_: "up", c: "same", d: "up"}]
         made = store.add_test_history(f"u{athlete['id']}", spec, athlete["name"], plan)
-    when_ = store.create_test_booking(f"u{athlete['id']}", spec, athlete["name"])
-    msg = (f"Gata: în panoul lui {spec.name} apar acum o ședință de ieri ({when_}) cu {athlete['name']}, de marcat „Ținută” "
-           "și de evaluat, plus 2 programări viitoare. Intră cu contul specialistului → Panou → Programările tale.") \
-        if when_ else "Nu am găsit niciun loc liber în ultima săptămână."
+    sessions = store.create_test_booking(f"u{athlete['id']}", spec, athlete["name"])
+    dates = ", ".join(f"{d[8:10]}.{d[5:7]} ora {h}:00" for d, h in sessions)
+    count = "o ședință trecută" if len(sessions) == 1 else f"{len(sessions)} ședințe trecute"
+    msg = (f"Gata: în panoul lui {spec.name} apar acum {count} cu {athlete['name']} ({dates}), "
+           "de marcat „Ținută” și de evaluat. Intră cu contul specialistului → Panou → Programările tale.") \
+        if sessions else "Nu am găsit niciun loc liber în ultimele 2 săptămâni."
     if made:
         msg += f" Plus {made} ședințe trecute deja evaluate (vezi „Progresul meu” la atlet)."
     return redirect(url_for("admin", msg=msg) + "#test")

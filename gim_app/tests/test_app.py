@@ -458,12 +458,14 @@ def test_admin_test_booking():
     atlet_id = accounts.authenticate("atlet@gim.ro", accounts.demo_password())["id"]
     assert f'value="{atlet_id}"' in admin.get("/admin").get_data(as_text=True)          # atletul se alege din listă
     r = admin.post("/admin/sedinta-test", data={"atlet": str(atlet_id), "specialist": str(sid)})
-    assert "2 programări viitoare" in admin.get(r.location.split("#")[0]).get_data(as_text=True)
-    mine = [x for x in store.bookings_for_spec(sid) if x["service"].startswith("Ședință de test") and x["status"] == "programata"]
-    b = [x for x in mine if store.started(x)][-1]
-    assert len([x for x in mine if not store.started(x)]) >= 2                              # și programări viitoare
+    assert "Gata: în panoul lui" in admin.get(r.location.split("#")[0]).get_data(as_text=True)
+    mine = [x for x in store.bookings_for_spec(sid) if x["service"] == "Ședință de test" and x["status"] == "programata"]
+    assert mine and all(store.started(x) for x in mine)                                   # toate în trecut
+    assert all(x["day"] >= (store.today() - store.timedelta(days=14)).isoformat() for x in mine)
+    b = mine[-1]
     panel = coach.get("/specialisti").get_data(as_text=True)
-    assert f'id="b{b["id"]}"' in panel and "A avut loc ședința?" in panel and "Ședință de test (viitoare)" in panel
+    assert f'id="b{b["id"]}"' in panel and panel.count("A avut loc ședința?") >= len(mine)
+
     coach.post(f"/specialisti/programari/{b['id']}", data={"status": "tinuta"})
     assert "msg=" in athlete.post(f"/programari/{b['id']}/recenzie", data={"stele": "5", "text": "Demo"}).location
 
@@ -999,3 +1001,16 @@ def test_coach_reminded_to_evaluate_after_session():
     coach.post(f"/specialisti/programari/{bid}", data={"status": "tinuta"})
     coach.post(f"/specialisti/programari/{bid}/evaluare", data={"tehnica": "up", "forta": "same", "rezistenta": "up", "atitudine": "up"})
     assert store.get_evaluation(bid)
+
+
+def test_test_sessions_random_past_dates():
+    """Ședințele de test cad la date diferite din trecut, doar în zilele și orele de lucru ale specialistului."""
+    s = next(x for x in SPECIALISTS if not x.demo) if any(not x.demo for x in SPECIALISTS) else SPECIALISTS[0]
+    picks = store.random_past_slots(s, 3, newest=1, oldest=14, booked=set())
+    assert len({d for d, _ in picks}) == len(picks) and picks == sorted(picks)
+    for d, h in picks:
+        day = store.date.fromisoformat(d)
+        start, end = s.hours.get(store.js_day(day), (s.start, s.end))
+        assert store.js_day(day) in s.days and start <= h < end and day < store.today()
+    old = store.random_past_slots(s, 4, newest=15, oldest=60, booked=set())
+    assert all(d <= (store.today() - store.timedelta(days=15)).isoformat() for d, _ in old)
