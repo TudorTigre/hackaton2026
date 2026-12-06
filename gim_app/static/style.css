@@ -429,7 +429,7 @@ span.btn{display:inline-flex;align-items:center;justify-content:center;cursor:de
 /* paginarea din căutare */
 .more{display:flex;align-items:center;gap:14px;margin:18px 0 0}
 .more span{color:var(--mu);font-size:14px}
-.card{scroll-margin-top:84px}
+.card,.bk{scroll-margin-top:84px}
 /* nota de profil demonstrativ, aliniată cu restul conținutului */
 .demo-note{margin:0;padding:12px 24px 0;font-size:13px;color:var(--mu)}
 /* pe telefon: banda de sus mai compactă, ca primii specialiști să se vadă fără scroll */

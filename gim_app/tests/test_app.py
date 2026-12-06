@@ -977,3 +977,20 @@ def test_root_requirements_match_app():
     root = os.path.join(os.path.dirname(__file__), "..", "..", "requirements.txt")
     app_req = os.path.join(os.path.dirname(__file__), "..", "requirements.txt")
     assert open(root).read() == open(app_req).read()
+
+
+def test_coach_reminded_to_evaluate_after_session():
+    """După ce ședința se termină, antrenorul primește o singură notificare care duce la ea, ca să o evalueze."""
+    coach = app.test_client()
+    login(coach, "antrenor@gim.ro")
+    sid = accounts.authenticate("antrenor@gim.ro", accounts.demo_password())["spec_id"]
+    bid = _past_booking("atlet@gim.ro", sid, days_ago=2, hour=11)
+    page = coach.get("/notificari").get_data(as_text=True)
+    assert "evaluează atletul" in page and f"/specialisti#b{bid}" in page
+    coach.get("/specialisti")
+    page = coach.get("/notificari").get_data(as_text=True)
+    assert page.count(f"/specialisti#b{bid}") == 1                         # o singură dată, nu la fiecare pagină
+    assert f'id="b{bid}"' in coach.get("/specialisti").get_data(as_text=True)
+    coach.post(f"/specialisti/programari/{bid}", data={"status": "tinuta"})
+    coach.post(f"/specialisti/programari/{bid}/evaluare", data={"tehnica": "up", "forta": "same", "rezistenta": "up", "atitudine": "up"})
+    assert store.get_evaluation(bid)
