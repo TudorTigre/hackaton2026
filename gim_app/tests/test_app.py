@@ -970,3 +970,10 @@ def test_specialist_notifications_immediate_unless_quiet_hours():
     inbox.notify_spec(s.id, "booking", "Programare nouă: test amanat")
     page = coach.get("/notificari").get_data(as_text=True)
     assert "test amanat" not in page and "așteaptă" in page
+
+
+def test_root_requirements_match_app():
+    """Vercel nu înțelege „-r alt_fișier”: requirements.txt din rădăcină trebuie să fie identic cu cel din gim_app."""
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "requirements.txt")
+    app_req = os.path.join(os.path.dirname(__file__), "..", "requirements.txt")
+    assert open(root).read() == open(app_req).read()
