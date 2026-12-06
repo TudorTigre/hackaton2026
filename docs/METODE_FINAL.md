@@ -198,7 +198,7 @@ La final întrebăm: **„Ce contează cel mai mult pentru tine?”** Cele două
 
 **Ce face.** Atletul și specialistul își scriu direct pe site. Clopoțelul din meniu anunță mesajele noi, programările, documentele aprobate și evaluările.
 
-**Cum funcționează.** Mesajul se salvează imediat, dar **notificarea către specialist** primește o oră de livrare: acum, dacă e în program, sau la începutul următorului interval de lucru. Atletul vede, de exemplu: „Andrei e acum în afara programului. Primește notificarea mâine la 8:00.”
+**Cum funcționează.** Implicit, specialistul vede notificările imediat. Dacă bifează în panou „Fără mesaje sau notificări în afara programului”, mesajul se salvează imediat, dar **notificarea către el** primește o oră de livrare: acum, dacă e în program, sau la începutul următorului interval de lucru. Atletul vede, de exemplu: „Andrei e acum în afara programului. Primește notificarea mâine la 8:00.”
 
 **De ce e eficient.** Specialiștii nu sunt deranjați noaptea, iar atletul știe la ce să se aștepte, fără să creadă că a fost ignorat. O conversație o văd doar cei doi participanți.
 

@@ -405,7 +405,7 @@ def review_stats() -> dict:
 
 DEFAULT_SCHEDULE = {
     "days": {str(d): {"on": d != 0, "s": 9 if d == 6 else 8, "e": 14 if d == 6 else 20} for d in range(7)},
-    "dur": 60, "pause": 15, "quiet": True,
+    "dur": 60, "pause": 15, "quiet": False,   # ore de liniște: doar dacă specialistul le alege
 }
 
 

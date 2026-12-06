@@ -1,8 +1,8 @@
 """Inbox (mesaje User ↔ Specialist) și notificări.
 
-Regula din spec „fără mesaje după orele de lucru” e păstrată prin LIVRARE AMÂNATĂ:
-mesajul se salvează imediat, dar notificarea către specialist devine vizibilă abia
-la începutul următorului interval din programul lui (deliver_at). Atletul poate scrie oricând.
+Notificările apar imediat. Dacă specialistul bifează în panou „Fără mesaje sau notificări în afara
+programului”, se folosește LIVRAREA AMÂNATĂ: mesajul se salvează imediat, dar notificarea către el devine
+vizibilă abia la începutul următorului interval din programul lui (deliver_at). Atletul poate scrie oricând.
 """
 from datetime import datetime, timedelta
 
@@ -35,18 +35,26 @@ def init_inbox() -> None:
 # ---------- ore de liniște ----------
 
 def next_work_time(s, now: datetime) -> datetime:
-    """Momentul în care specialistul `s` e în program: acum, dacă lucrează acum; altfel următorul început de interval."""
+    """Momentul în care specialistul `s` e în program: acum, dacă lucrează acum; altfel următorul început de interval.
+    Folosește orele fiecărei zile (de ex. sâmbăta 9–14), nu doar intervalul general."""
     for i in range(8):
         day = (now + timedelta(days=i)).date()
-        if store.js_day(day) not in s.days:
+        wd = store.js_day(day)
+        if wd not in s.days:
             continue
-        start = now.replace(year=day.year, month=day.month, day=day.day, hour=s.start, minute=0, second=0, microsecond=0)
-        end = start.replace(hour=s.end)
+        h_start, h_end = s.hours.get(wd, (s.start, s.end))
+        start = now.replace(year=day.year, month=day.month, day=day.day, hour=h_start, minute=0, second=0, microsecond=0)
+        end = start.replace(hour=min(h_end, 23))
         if i == 0 and start <= now < end:
             return now
         if start > now:
             return start
     return now
+
+
+def quiet_hours_on(acc) -> bool:
+    """Specialistul a ales în panou „Fără notificări în afara programului”. Implicit: nu (le primește imediat)."""
+    return bool(store.get_schedule(f"u{acc['id']}").get("quiet"))
 
 
 # ---------- notificări ----------
@@ -66,7 +74,7 @@ def notify(user_id, kind, text, link=None, quiet_for_spec=None) -> None:
 def notify_spec(spec_id, kind, text, link=None) -> None:
     acc = accounts.user_for_spec(spec_id)
     if acc:
-        notify(acc["id"], kind, text, link, quiet_for_spec=BY_ID.get(spec_id))
+        notify(acc["id"], kind, text, link, quiet_for_spec=BY_ID.get(spec_id) if quiet_hours_on(acc) else None)
 
 
 def notifications(user_id, limit=50):

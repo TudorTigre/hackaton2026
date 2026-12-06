@@ -276,7 +276,7 @@ Atletul și specialistul își scriu în **Inbox**, iar evenimentele importante 
 
 **Problema.** Spec-ul promitea „fără mesaje după orele de lucru”.
 
-**Soluția: livrare amânată.** Atletul poate scrie oricând, iar mesajul se salvează imediat. Notificarea către specialist primește însă o oră de livrare (`deliver_at`): acum, dacă specialistul e în program, sau începutul următorului interval de lucru, calculat din programul lui real. Funcția `next_work_time` caută prima zi lucrătoare din următoarele 7 și ora ei de început. Clopoțelul numără doar notificările deja livrate. Specialistul vede câte notificări „așteaptă programul”, iar atletul vede: „Andrei e acum în afara programului. Primește notificarea mâine la 8:00.”
+**Soluția: livrare amânată, la alegerea specialistului.** Implicit, notificările apar imediat. Dacă specialistul bifează în panou „Fără mesaje sau notificări în afara programului”, intră în vigoare livrarea amânată. Atletul poate scrie oricând, iar mesajul se salvează imediat. Notificarea către specialist primește însă o oră de livrare (`deliver_at`): acum, dacă specialistul e în program, sau începutul următorului interval de lucru, calculat din programul lui real (orele fiecărei zile, de exemplu sâmbăta 9–14). Funcția `next_work_time` caută prima zi lucrătoare din următoarele 7 și ora ei de început. Clopoțelul numără doar notificările deja livrate. Specialistul vede câte notificări „așteaptă programul”, iar atletul vede: „Andrei e acum în afara programului. Primește notificarea mâine la 8:00.”
 
 **Confidențialitate.** O conversație e vizibilă doar pentru atletul și specialistul ei; oricine altcineva primește 404. Testul `test_inbox_and_notifications` verifică asta.
 

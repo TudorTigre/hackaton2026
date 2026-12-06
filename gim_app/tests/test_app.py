@@ -951,3 +951,29 @@ def test_contact_page_is_public_and_linked():
     assert "mailto:gim1.suport@gmail.com?subject=Problem" in page and "Propunere" in page
     assert 'href="/contact"' in c.get("/bun-venit").get_data(as_text=True)
     assert 'href="/contact"' in c.get("/termeni").get_data(as_text=True)
+
+
+def test_specialist_notifications_immediate_unless_quiet_hours():
+    """Implicit, specialistul vede notificările imediat (și duminica); doar cu bifa „ore de liniște” se amână."""
+    coach = app.test_client()
+    coach.post("/cont-nou?rol=specialist", data={"name": "Nina Notif", "email": "nina@test.ro", "password": "parolabuna1", **AGREE})
+    assert coach.post("/specialisti/profil", data=PRO_FORM).status_code == 302
+    acc = accounts.authenticate("nina@test.ro", "parolabuna1")
+    s = data.BY_ID[acc["spec_id"]]
+    s.days = []                                                    # „nu lucrează niciodată”: tot trebuie să vadă imediat
+    inbox.notify_spec(s.id, "booking", "Programare nouă: test imediat")
+    assert "test imediat" in coach.get("/notificari").get_data(as_text=True)
+    form = {"quiet": "1", **{f"on{d}": "1" for d in range(1, 6)}, **{f"s{d}": "8" for d in range(7)}, **{f"e{d}": "20" for d in range(7)}}
+    coach.post("/specialisti/program", data=form)
+    s = data.BY_ID[acc["spec_id"]]
+    s.days = [(store.js_day(store.today()) + 1) % 7]              # cu ore de liniște: lucrează doar mâine
+    inbox.notify_spec(s.id, "booking", "Programare nouă: test amanat")
+    page = coach.get("/notificari").get_data(as_text=True)
+    assert "test amanat" not in page and "așteaptă" in page
+
+
+def test_root_requirements_match_app():
+    """Vercel nu înțelege „-r alt_fișier”: requirements.txt din rădăcină trebuie să fie identic cu cel din gim_app."""
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "requirements.txt")
+    app_req = os.path.join(os.path.dirname(__file__), "..", "requirements.txt")
+    assert open(root).read() == open(app_req).read()
