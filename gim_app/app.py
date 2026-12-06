@@ -1092,7 +1092,8 @@ def tech():
         counts = {"Conturi": q("SELECT COUNT(*) FROM users"), "Specialiști cu profil": q("SELECT COUNT(*) FROM pros"),
                   "Programări": q("SELECT COUNT(*) FROM bookings"), "Ședințe evaluate": q("SELECT COUNT(*) FROM evaluations"),
                   "Recenzii": q("SELECT COUNT(*) FROM reviews"), "Documente salvate": q("SELECT COUNT(*) FROM doc_files"),
-                  "Poze de profil": q("SELECT COUNT(*) FROM avatars")}
+                  "Poze de profil": q("SELECT COUNT(*) FROM avatars"),
+                  "Profiluri demonstrative": sum(1 for s in SPECIALISTS if s.demo)}
     total_w = sum(w for _, w in matching.CRITERIA.values())
     return render_template(
         "tech.html", view="", search_ms=round(search_ms, 2), sample_hits=len(sample),
