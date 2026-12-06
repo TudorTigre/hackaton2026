@@ -154,7 +154,7 @@ Postgres on Supabase (Frankfurt) online; SQLite file locally. Tables are created
 | **doc_files** | doc_id, data | the uploaded file; only admin and owner can open it |
 | **avatars** | user_id, data | 320 px JPEG, re-encoded without metadata |
 | **conversations**, **messages** | user ↔ specialist threads | Inbox |
-| **notifications** | user_id, kind, text, link, deliver_at, read | delivery delayed outside working hours |
+| **notifications** | user_id, kind, text, link, deliver_at, read | delivery delayed outside working hours only if the specialist opts in |
 | **chats** | owner, data | state of the old assistant, used only by the API |
 | **meta** | version counter | tells other Vercel instances to reload specialists |
 

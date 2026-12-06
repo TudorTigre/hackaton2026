@@ -35,7 +35,7 @@ Teste: `python -m pytest -q tests`.
 | `security.py` | CSRF, token bucket, antete de securitate (CSP fără JavaScript) |
 | `templates/`, `static/style.css` | Paginile HTML și design-ul |
 | `accounts.py` | Conturi cu trei roluri (Atlet, Specialist, Admin), parole scrypt, acces pe roluri, conturi demo |
-| `inbox.py` | Mesaje Atlet ↔ Specialist și notificări cu livrare amânată în afara programului |
+| `inbox.py` | Mesaje Atlet ↔ Specialist și notificări (opțional amânate în afara programului, dacă specialistul alege asta) |
 | `tests/test_app.py` | Testele (pytest), rulate pe SQLite și pe Postgres |
 | `vercel.json` | Serverele Vercel rulează în Frankfurt, lângă baza de date |
 | **`METODE.md`** | **Explicația fiecărei metode, demonstrația pentru juriu și întrebările probabile** |

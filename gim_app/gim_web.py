@@ -949,7 +949,8 @@ def inbox_thread(cid):
         athlete = accounts.get_user(conv["user_id"]) or {"name": "Atlet", "id": 0}
         other, other_pic = athlete["name"], avatar_url(athlete)
     quiet = None
-    if user["role"] == "user" and s and accounts.user_for_spec(s.id):
+    spec_acc = accounts.user_for_spec(s.id) if user["role"] == "user" and s else None
+    if spec_acc and inbox.quiet_hours_on(spec_acc):
         nxt = inbox.next_work_time(s, store.now())
         if nxt > store.now():
             quiet = f"{s.name} e acum în afara programului. Primește notificarea {store.day_name((nxt.date() - store.today()).days).lower()} la {nxt.hour}:00."
