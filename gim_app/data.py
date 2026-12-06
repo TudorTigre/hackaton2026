@@ -67,23 +67,29 @@ TE_DIP = {
     "Nutriție sportivă": ["Licență în Nutriție și Dietetică", "Aviz de liberă practică", "Colegiul Dieteticienilor"],
     "Osteopatie": ["Licență în Kinetoterapie", "Diplomă în Osteopatie (5 ani)", "Școală de osteopatie acreditată"],
 }
-COURSES = ["Prim ajutor în sport", "Prevenirea accidentărilor", "Periodizarea antrenamentului", "Antrenament funcțional",
-           "Pregătirea fizică a copiilor", "Nutriție pentru sportivi", "Terapie manuală avansată", "Taping kinesiologic",
-           "Psihologia performanței", "Evaluare posturală", "Recuperare după LIA", "Dry needling"]
+COURSES = {   # cursuri potrivite meseriei: antrenorii nu au „Dry needling”, terapeuții nu au „Periodizare”
+    "tr": ["Prim ajutor în sport", "Prevenirea accidentărilor", "Periodizarea antrenamentului",
+           "Antrenament funcțional", "Pregătirea fizică a copiilor", "Nutriție pentru sportivi",
+           "Psihologia performanței", "Evaluare posturală"],
+    "te": ["Terapie manuală avansată", "Taping kinesiologic", "Evaluare posturală", "Recuperare după LIA",
+           "Dry needling", "Prevenirea accidentărilor", "Prim ajutor în sport", "Psihologia performanței"],
+}
 AWARDS_TR = ["Antrenorul anului — gală regională", "Sportivi pregătiți: 3 medalii la naționalele de juniori",
              "Locul 1 cu echipa — campionat regional", "Finalist — cupa națională de cluburi",
              "Distincție pentru contribuția la sportul de masă"]
 AWARDS_TE = ["Membru în staff-ul medical al unui lot național de juniori",
              "Premiu pentru lucrare la congresul național de specialitate", "Terapeut oficial la un maraton internațional"]
-REVIEWS = [
-    ("Ana M.", 5, "Punctual, explică fiecare exercițiu și se vede progresul de la o săptămână la alta."),
-    ("Cătălin R.", 5, "M-am programat din aplicație seara, a doua zi aveam ședința. Exact ce căutam."),
-    ("Roxana D.", 5, "Foarte răbdător cu fiica mea, acum abia așteaptă antrenamentele."),
-    ("Gabriel P.", 4, "Profesionist, programul e intens dar ajustat la nivelul meu."),
-    ("Simona T.", 5, "După trei ședințe durerea de spate s-a redus vizibil."),
-    ("Marius L.", 5, "Plan clar, obiective măsurabile. Am slăbit 6 kg în două luni."),
-    ("Denisa C.", 4, "Foarte bun, singurul minus e că orele de seară se ocupă repede."),
-    ("Florin N.", 5, "Cunoștințe solide și se vede experiența de competiție."),
+REVIEWS = [   # (autor, stele, text, obiectiv) — obiectivul gol înseamnă că se potrivește oricui
+    ("Ana M.", 5, "Punctual, explică fiecare exercițiu și se vede progresul de la o săptămână la alta.", ""),
+    ("Cătălin R.", 5, "M-am programat din aplicație seara, a doua zi aveam ședința. Exact ce căutam.", ""),
+    ("Gabriel P.", 4, "Profesionist, programul e intens dar ajustat la nivelul meu.", ""),
+    ("Denisa C.", 4, "Foarte bun, singurul minus e că orele de seară se ocupă repede.", ""),
+    ("Roxana D.", 5, "Foarte răbdător cu fiica mea, acum abia așteaptă ședințele.", "c"),
+    ("Simona T.", 5, "După trei ședințe durerea de spate s-a redus vizibil.", "d"),
+    ("Marius L.", 5, "Plan clar, obiective măsurabile. Am slăbit 6 kg în două luni.", "s"),
+    ("Florin N.", 5, "Cunoștințe solide și se vede experiența de competiție.", "p"),
+    ("Iulia B.", 5, "Am început de la zero și nu m-am simțit niciodată pierdută.", "i"),
+    ("Doru V.", 5, "După operație credeam că nu mai alerg. Acum alerg din nou, fără teamă.", "r"),
 ]
 
 # Sporturi recunoscute de asistent: (nume afișat, sinonime fără diacritice, domeniu din platformă sau "")
@@ -188,11 +194,12 @@ class Specialist:
     address: str = ""                # adresa sălii, cabinetului sau a locului în aer liber
     demo: bool = True                # False = specialist înregistrat prin formular
     owner: str | None = None
+    hours: dict = field(default_factory=dict)   # programul pe zile: ziua → (ora de început, ora de final)
 
     @property
     def times(self) -> list:
         """Intervalele în care lucrează, deduse din programul real (nu declarate separat)."""
-        hours = set(range(self.start, self.end))
+        hours = set().union(*(range(a, b) for a, b in self.hours.values())) if self.hours else set(range(self.start, self.end))
         out = [k for k, hs in TIME_HOURS.items() if hours & hs and any(d in self.days for d in range(1, 6))]
         if 0 in self.days or 6 in self.days:
             out.append("weekend")
@@ -242,9 +249,11 @@ def _build() -> list:
                     t = TE_DIP[dom]
                     s.dip = [(t[0], "Universitate acreditată", y), (t[1], t[2], y + 1)]
                     s.awd = [(AWARDS_TE[n % 3], "Confirmat de organizator", 2019 + n % 7)] if years > 7 else []
-                s.cur = [(COURSES[(n + k * 5) % len(COURSES)], f"Curs acreditat, {8 + ((n + k) % 5) * 8} ore",
+                courses = COURSES[sk]
+                s.cur = [(courses[(n + k * 3) % len(courses)], f"Curs acreditat, {8 + ((n + k) % 5) * 8} ore",
                           2026 - ((n + k) % years)) for k in range(2 + n % 2)]
-                s.rv = [REVIEWS[(n + k * 3) % len(REVIEWS)] for k in range(3)]
+                fit = [r[:3] for r in REVIEWS if r[3] and r[3] in nd] + [r[:3] for r in REVIEWS if not r[3]]
+                s.rv = fit[n % 2: n % 2 + 3]
                 _match_profile(s, n)
                 out.append(s)
     return out
@@ -340,6 +349,14 @@ def place_label(s: "Specialist", key: str) -> str:
     return f"{label} · {s.address}" if s.address else label
 
 
+def spec_or_missing(sid: int) -> "Specialist":
+    """Specialistul, sau un înlocuitor dacă profilul nu mai există (bot oprit, cont șters):
+    programările și mesajele vechi rămân vizibile, fără erori."""
+    return BY_ID.get(sid) or Specialist(
+        id=sid, sec="tr", dom="", role="Profil indisponibil", needs=[], name="Specialist indisponibil", city="", price=0,
+        rate=0.0, revs=0, years=0, ver=False, start=9, end=17, days=[], demo=False)
+
+
 def remove_registered(sid: int) -> None:
     """Scoate din memorie un specialist al cărui cont a fost șters."""
     s = BY_ID.pop(sid, None)
@@ -358,7 +375,8 @@ def upsert_registered(row: dict) -> "Specialist":
         start=min((sch["days"][str(d)]["s"] for d in on), default=9),
         end=max((sch["days"][str(d)]["e"] for d in on), default=17), days=on or [1, 2, 3, 4, 5],
         levels=row["levels"], ages=row["ages"], style=row["style"], places=row["places"],
-        formats=row["formats"], about=row["about"], address=row.get("address", ""), demo=False, owner=row["owner"])
+        formats=row["formats"], about=row["about"], address=row.get("address", ""), demo=False, owner=row["owner"],
+        hours={d: (sch["days"][str(d)]["s"], sch["days"][str(d)]["e"]) for d in on})
     if sid in BY_ID:
         SPECIALISTS[SPECIALISTS.index(BY_ID[sid])] = s
     else:

@@ -21,7 +21,7 @@
   <article class="mcard">
    <div class="mtop">
     {{ av(s.initials, s.pic) }}
-    <div><h3><a href="{{ url_for('profile', sid=s.id) }}">{{ s.name }}</a>{% if s.ver %}{{ badge() }}{% endif %}</h3>
+    <div><h3><a href="{{ url_for('profile', sid=s.id) }}">{{ s.name }}</a>{% if s.ver %}{{ badge() }}{% endif %}{% if s.demo %} <span class="pend" style="font-size:12px;vertical-align:middle">Profil demonstrativ</span>{% endif %}</h3>
      <p class="role">{{ s.role }} · {{ s.city }}{% if r.dist is not none and r.dist >= 1 %} ({{ r.dist|round|int }} km){% endif %} · {{ s.price }} lei/ședință</p>
      <p class="why">De ce: {{ r.reasons|join(', ') }}.</p>
      {% if r.weak %}<p class="weak">De știut: {{ r.weak }}.</p>{% endif %}</div>

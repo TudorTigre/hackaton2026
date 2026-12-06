@@ -8,8 +8,8 @@ import store
 store.DB_PATH = Path(tempfile.mkdtemp()) / "test.db"
 import accounts, assistant, data, geo, inbox, matching, nlu, ranking, security
 from werkzeug.datastructures import MultiDict
-import app as app_module
-from app import app
+import gim_web as app_module
+from gim_web import app
 from data import BY_ID, SPECIALISTS
 from search_engine import INDEX
 from textutil import damerau
@@ -109,7 +109,7 @@ def test_login_required():
     r = c.get("/")
     assert r.status_code == 302 and r.location.endswith("/bun-venit")          # vizitator nou: bun venit
     page = c.get("/bun-venit").get_data(as_text=True)
-    assert "Get in Motion" in page and "Get started" in page and "/cont-nou" in page
+    assert "Get in Motion" in page and "Începe acum" in page and "/cont-nou" in page
     for url in ["/start", "/survey?sec=tr", "/specialist/1", "/asistent", "/tehnic", "/programari", "/inbox", "/admin"]:
         r = c.get(url)
         assert r.status_code == 302 and "/login" in r.location, url        # fără cont → login
@@ -627,7 +627,7 @@ def test_profile_picture():
     img = athlete.get(s.pic)
     assert img.status_code == 200 and img.mimetype == "image/jpeg"
     assert Image.open(io.BytesIO(img.data)).size == (accounts.AVATAR_PX, accounts.AVATAR_PX)   # tăiată pătrat, micșorată
-    for url in [f"/specialist/{s.id}", f"/specialist/{s.id}/programare", "/?sec=tr&skip=1"]:
+    for url in [f"/specialist/{s.id}", f"/specialist/{s.id}/programare", "/?sec=tr&skip=1&n=2000"]:
         assert s.pic in athlete.get(url).get_data(as_text=True).replace("&amp;", "&"), url
     assert s.pic in coach.get("/specialisti").get_data(as_text=True)                          # meniul de sus
     athlete.post("/cont/poza", data={"poza": (io.BytesIO(_png(300, 900, (0, 90, 200))), "a.png")},
@@ -865,3 +865,89 @@ def test_bots_on_site():
     s = next(x for x in SPECIALISTS if x.demo)
     assert "Profil demonstrativ" in c.get(f"/specialist/{s.id}").get_data(as_text=True)
     assert "Profil demonstrativ" in c.get(f"/?q={s.dom}").get_data(as_text=True)
+
+
+def test_huge_ids_are_404():
+    """Un număr prea mare în adresă e „nu există” (404), nu o eroare de server."""
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    for url in ["/plata/99999999999999999999", "/confirmare/99999999999999999999", "/inbox/99999999999999999999",
+                "/documente/99999999999999999999", "/poza/99999999999999999999.jpg"]:
+        assert c.get(url).status_code == 404, url
+
+
+def test_schedule_per_day_hours():
+    """Programul pe zile e respectat: sâmbăta 9–12 nu oferă ore după 12, iar panoul numără exact orele rezervabile."""
+    sch = json.loads(json.dumps(store.DEFAULT_SCHEDULE))
+    for d in range(7):
+        sch["days"][str(d)] = {"on": d in (1, 6), "s": 8 if d == 1 else 9, "e": 20 if d == 1 else 12}
+    assert store.weekly_slots(sch) == 12 + 3
+    s = data.upsert_registered({"id": 999, "sec": "tr", "dom": "Fitness", "role": "Personal trainer", "needs": ["s"],
+                                "name": "Test Program", "city": "Iași", "price": 100, "years": 3, "levels": [], "ages": ["adulti"],
+                                "style": "bland", "places": ["online"], "formats": ["individual"], "about": "", "owner": "u999",
+                                "schedule": sch})
+    try:
+        for i in range(1, 8):
+            day = store.today() + store.timedelta(days=i)
+            hours = [x["h"] for x in store.slots(s, i, set()) or []]
+            if store.js_day(day) == 6:
+                assert hours == [9, 10, 11]
+            elif store.js_day(day) == 1:
+                assert hours == list(range(8, 20))
+            else:
+                assert hours == []
+    finally:
+        data.remove_registered(s.id)
+
+
+def test_pages_survive_missing_specialist():
+    """Programări, plăți și mesaje la un profil care nu mai există (bot oprit, cont șters): paginile nu cad."""
+    c = app.test_client()
+    c.post("/cont-nou?rol=user", data={"name": "Ion Orfan", "email": "orfan@test.ro", "password": "parolabuna1", **AGREE})
+    s = next(x for x in SPECIALISTS if x.demo and store.next_free(x))
+    nf = store.next_free(s)
+    r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Ion", "plata": "card"})
+    bid = int(r.location.rsplit("/", 1)[1])
+    c.post(f"/specialist/{s.id}/mesaj", data={"body": "Salut"})
+    cid = inbox.conversations(accounts.authenticate("orfan@test.ro", "parolabuna1"))[0]["id"]
+    BY_ID.pop(s.id); SPECIALISTS.remove(s)
+    try:
+        for url in ["/programari", f"/confirmare/{bid}", f"/plata/{bid}", "/inbox", f"/inbox/{cid}", "/progres", "/notificari"]:
+            r = c.get(url)
+            assert r.status_code < 500, (url, r.status_code)
+        assert "Specialist indisponibil" in c.get("/programari").get_data(as_text=True)
+    finally:
+        BY_ID[s.id] = s; SPECIALISTS.append(s)
+
+
+def test_login_limit_per_visitor_on_vercel(monkeypatch):
+    """Pe Vercel limita de login e pe vizitator (X-Real-IP), nu comună pentru toți cei din spatele proxy-ului."""
+    monkeypatch.setenv("VERCEL", "1")
+    app_module.LOGIN_LIMIT.state.clear()
+    c = app.test_client()
+    for _ in range(12):
+        c.post("/login", data={"email": "nimeni@test.ro", "password": "gresit"}, headers={"X-Real-IP": "1.1.1.1"})
+    blocked = c.post("/login", data={"email": "nimeni@test.ro", "password": "gresit"}, headers={"X-Real-IP": "1.1.1.1"})
+    other = c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password()}, headers={"X-Real-IP": "2.2.2.2"})
+    assert "Prea multe" in blocked.get_data(as_text=True) and other.status_code == 302
+    app_module.LOGIN_LIMIT.state.clear()
+
+
+def test_search_pagination():
+    """Căutarea arată 20 de carduri, apoi „Arată încă 20” (cu filtrele păstrate)."""
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    page = c.get("/?sec=tr&skip=1").get_data(as_text=True)
+    assert page.count('class="card"') == 20 and "Arată încă 20" in page and "20 din" in page
+    more = re.search(r'href="(/\?[^"]*n=40[^"]*)"', page).group(1).replace("&amp;", "&")
+    assert "sec=tr" in more and more.endswith("#c21")
+    assert c.get(more.split("#")[0]).get_data(as_text=True).count('class="card"') == 40
+    assert c.get("/?sec=tr&n=abc").status_code == 200
+
+
+def test_contact_page_is_public_and_linked():
+    c = app.test_client()
+    page = c.get("/contact").get_data(as_text=True)
+    assert "mailto:gim1.suport@gmail.com?subject=Problem" in page and "Propunere" in page
+    assert 'href="/contact"' in c.get("/bun-venit").get_data(as_text=True)
+    assert 'href="/contact"' in c.get("/termeni").get_data(as_text=True)
