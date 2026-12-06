@@ -217,7 +217,8 @@ def slots(s: Specialist, i: int, booked: set | None = None):
     booked = booked_slots(s.id) if booked is None else booked
     cur_hour = now().hour
     out = []
-    for h in range(s.start, s.end):
+    start, end = s.hours.get(js_day(d), (s.start, s.end))          # programul acelei zile (sâmbăta poate fi mai scurtă)
+    for h in range(start, end):
         busy = s.demo and rnd(s.id * 97 + i * 13 + h * 3.1) < .42       # ocupare simulată doar la profilurile demo
         taken = (i == 0 and h <= cur_hour) or busy or (d.isoformat(), h) in booked
         out.append({"h": h, "taken": taken})
@@ -421,8 +422,8 @@ def save_schedule(owner, data) -> None:
 
 
 def weekly_slots(sch: dict) -> int:
-    step = sch["dur"] + sch["pause"]
-    return sum((d["e"] - d["s"]) * 60 // step for d in sch["days"].values() if d["on"] and d["e"] > d["s"])
+    """Câte ședințe se pot rezerva pe săptămână: una pe oră, în intervalul fiecărei zile de lucru."""
+    return sum(d["e"] - d["s"] for d in sch["days"].values() if d["on"] and d["e"] > d["s"])
 
 
 def documents(owner):

@@ -12,6 +12,7 @@ from urllib.parse import quote, urlencode
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, session, url_for
 from markupsafe import Markup, escape
+from werkzeug.routing import IntegerConverter
 
 from accounts import owner, role_required
 
@@ -31,6 +32,16 @@ from data import (AGES, BY_ID, CITIES, DAY_LONG, DAY_SHORT, FORMATS, LEVELS, MON
                   SPECIALISTS, STYLES, TIMES, all_roles)
 
 app = Flask(__name__)
+
+
+class _SafeInt(IntegerConverter):
+    """Numerele din adrese (<int:...>) sunt limitate la cât încape în baza de date: /plata/99999999999999999999 → 404, nu 500."""
+    def __init__(self, url_map, *args, **kwargs):
+        kwargs.setdefault("max", 2**31 - 1)
+        super().__init__(url_map, *args, **kwargs)
+
+
+app.url_map.converters["int"] = _SafeInt
 app.secret_key = os.environ.get("GIM_SECRET_KEY")
 if not app.secret_key:
     if os.environ.get("VERCEL"):                       # online, o cheie aleasă la întâmplare la fiecare pornire ar deloga utilizatorii
@@ -280,6 +291,16 @@ def quiz_results():
 
 # ---------- profil și programare ----------
 
+def client_ip() -> str:
+    """Adresa vizitatorului. Pe Vercel cererile trec printr-un proxy, deci remote_addr poate fi același pentru toți;
+    Vercel pune adresa reală în X-Real-IP / X-Forwarded-For (și le suprascrie, deci nu pot fi falsificate de vizitator)."""
+    if os.environ.get("VERCEL"):
+        ip = request.headers.get("X-Real-IP") or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        if ip:
+            return ip
+    return request.remote_addr or "?"
+
+
 def get_spec(sid):
     s = BY_ID.get(sid)
     if not s:
@@ -410,8 +431,8 @@ def confirmed(bid):
     if not group:
         abort(404)
     b = group[0]
-    return render_template("confirmed.html", b=b, group=[(x, when(x)) for x in group], s=BY_ID[b["sid"]], when=when(b),
-                           total=sum(x["price"] for x in group), place=data.place_label(BY_ID[b["sid"]], b["place"] or "sala"),
+    return render_template("confirmed.html", b=b, group=[(x, when(x)) for x in group], s=data.spec_or_missing(b["sid"]), when=when(b),
+                           total=sum(x["price"] for x in group), place=data.place_label(data.spec_or_missing(b["sid"]), b["place"] or "sala"),
                            PAYMENTS=PAYMENTS, view="programari")
 
 
@@ -428,14 +449,14 @@ def pay(bid):
     if all(x["paid"] for x in group):
         return redirect(url_for("confirmed", bid=bid))
     b = group[0]
-    return render_template("pay.html", b=b, s=BY_ID[b["sid"]], group=[(x, when(x)) for x in group],
+    return render_template("pay.html", b=b, s=data.spec_or_missing(b["sid"]), group=[(x, when(x)) for x in group],
                            total=sum(x["price"] for x in group), view="programari")
 
 
 @app.get("/programari")
 @role_required("user")
 def my_bookings():
-    items = [(b, BY_ID[b["sid"]], when(b), store.started(b)) for b in store.my_bookings(owner())]
+    items = [(b, data.spec_or_missing(b["sid"]), when(b), store.started(b)) for b in store.my_bookings(owner())]
     items.sort(key=lambda x: (x[3], (x[0]["day"], x[0]["hour"])))       # întâi cele viitoare, apoi istoricul
     return render_template("bookings.html", items=items, view="programari", msg=request.args.get("msg"),
                            err=request.args.get("err"), reviewed=store.my_reviews(owner()), STATUS=store.STATUS,
@@ -446,14 +467,15 @@ def my_bookings():
 @role_required("user")
 def cancel(bid):
     b = store.get_booking(owner(), bid)
-    if b and (b["status"] != "programata" or store.started(b)):
+    if not b:                                           # deja anulată (de exemplu, butonul apăsat de două ori)
+        return redirect(url_for("my_bookings", err="Programarea nu mai există: a fost deja anulată."))
+    if b["status"] != "programata" or store.started(b):
         return redirect(url_for("my_bookings", err="Ședința a început deja, nu mai poate fi anulată."))
     store.cancel_booking(owner(), bid)
-    if b:
-        w = when(b)
-        inbox.notify_spec(b["sid"], "cancel", f"{b['name']} a anulat programarea din {w['long']}, ora {b['hour']}:00",
-                          url_for("pro") + "#programari")
-    refund = " Suma plătită cu cardul se returnează (simulat)." if b and b["paid"] else ""
+    w = when(b)
+    inbox.notify_spec(b["sid"], "cancel", f"{b['name']} a anulat programarea din {w['long']}, ora {b['hour']}:00",
+                      url_for("pro") + "#programari")
+    refund = " Suma plătită cu cardul se returnează (simulat)." if b["paid"] else ""
     return redirect(url_for("my_bookings", msg="Programarea a fost anulată. Ora a redevenit liberă." + refund))
 
 
@@ -571,8 +593,6 @@ def save_schedule():
         for k in ("s", "e"):
             v = form.get(f"{k}{d}", "")
             day[k] = max(6, min(22, int(v))) if v.isdigit() else day[k]
-    sch["dur"] = int(form["dur"]) if form.get("dur") in ("45", "60", "90") else 60
-    sch["pause"] = int(form["pause"]) if form.get("pause") in ("0", "10", "15") else 15
     sch["quiet"] = form.get("quiet") == "1"
     store.save_schedule(owner(), sch)
     me = store.get_pro(owner())
@@ -629,7 +649,7 @@ def evaluate(bid):
     b = store.get_booking_for_spec(sid, bid) if sid else None
     if not b or b["status"] != "tinuta":
         abort(404)
-    s = BY_ID[sid]
+    s = get_spec(sid)
     cats = data.EVAL_CATS[s.sec]
     prev = store.get_evaluation(bid)
     error = None
@@ -707,7 +727,7 @@ def login():
     error = None
     nxt = accounts.safe_next(request.values.get("next"))
     if request.method == "POST":
-        if not LOGIN_LIMIT.allow(request.remote_addr or "?"):
+        if not LOGIN_LIMIT.allow(client_ip()):
             error = "Prea multe încercări. Așteaptă un minut."
         else:
             user = accounts.authenticate(request.form.get("email", ""), request.form.get("password", ""))

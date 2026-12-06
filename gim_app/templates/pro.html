@@ -86,10 +86,7 @@
      <select name="e{{ d }}" aria-label="Sfârșit {{ day_names[d] }}">{% for h in range(6, 23) %}<option value="{{ h }}"{{ ' selected' if h==r.e }}>{{ '%02d' % h }}:00</option>{% endfor %}</select></div>
     {% endfor %}
    </div>
-   <div class="ps">
-    <div><label for="dur">Durata ședinței</label><select id="dur" name="dur">{% for v in [45, 60, 90] %}<option value="{{ v }}"{{ ' selected' if v==sch.dur }}>{{ v }} min</option>{% endfor %}</select></div>
-    <div><label for="pause">Pauză între clienți</label><select id="pause" name="pause">{% for v in [0, 10, 15] %}<option value="{{ v }}"{{ ' selected' if v==sch.pause }}>{{ 'Fără' if v==0 else v ~ ' min' }}</option>{% endfor %}</select></div>
-   </div>
+   <p class="hint" style="margin:10px 0 0">Ședințele încep la ore fixe (8:00, 9:00…) și durează cel mult 60 de minute, inclusiv pauza dintre clienți.</p>
    <label class="tg" style="margin-top:10px"><input type="checkbox" name="quiet" value="1"{{ ' checked' if sch.quiet }}> Fără mesaje sau notificări în afara programului</label>
    <div class="sum"><b>{{ total }} sloturi</b> pe săptămână, în {{ sch.days.values()|selectattr('on')|list|length }} zile. Clienții le rezervă singuri, tu primești doar confirmarea{{ ', și numai în programul tău' if sch.quiet }}.</div>
    <button class="btn" type="submit" style="margin-top:14px">Salvează programul</button>

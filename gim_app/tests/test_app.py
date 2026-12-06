@@ -865,3 +865,69 @@ def test_bots_on_site():
     s = next(x for x in SPECIALISTS if x.demo)
     assert "Profil demonstrativ" in c.get(f"/specialist/{s.id}").get_data(as_text=True)
     assert "Profil demonstrativ" in c.get(f"/?q={s.dom}").get_data(as_text=True)
+
+
+def test_huge_ids_are_404():
+    """Un număr prea mare în adresă e „nu există” (404), nu o eroare de server."""
+    c = app.test_client()
+    login(c, "atlet@gim.ro")
+    for url in ["/plata/99999999999999999999", "/confirmare/99999999999999999999", "/inbox/99999999999999999999",
+                "/documente/99999999999999999999", "/poza/99999999999999999999.jpg"]:
+        assert c.get(url).status_code == 404, url
+
+
+def test_schedule_per_day_hours():
+    """Programul pe zile e respectat: sâmbăta 9–12 nu oferă ore după 12, iar panoul numără exact orele rezervabile."""
+    sch = json.loads(json.dumps(store.DEFAULT_SCHEDULE))
+    for d in range(7):
+        sch["days"][str(d)] = {"on": d in (1, 6), "s": 8 if d == 1 else 9, "e": 20 if d == 1 else 12}
+    assert store.weekly_slots(sch) == 12 + 3
+    s = data.upsert_registered({"id": 999, "sec": "tr", "dom": "Fitness", "role": "Personal trainer", "needs": ["s"],
+                                "name": "Test Program", "city": "Iași", "price": 100, "years": 3, "levels": [], "ages": ["adulti"],
+                                "style": "bland", "places": ["online"], "formats": ["individual"], "about": "", "owner": "u999",
+                                "schedule": sch})
+    try:
+        for i in range(1, 8):
+            day = store.today() + store.timedelta(days=i)
+            hours = [x["h"] for x in store.slots(s, i, set()) or []]
+            if store.js_day(day) == 6:
+                assert hours == [9, 10, 11]
+            elif store.js_day(day) == 1:
+                assert hours == list(range(8, 20))
+            else:
+                assert hours == []
+    finally:
+        data.remove_registered(s.id)
+
+
+def test_pages_survive_missing_specialist():
+    """Programări, plăți și mesaje la un profil care nu mai există (bot oprit, cont șters): paginile nu cad."""
+    c = app.test_client()
+    c.post("/cont-nou?rol=user", data={"name": "Ion Orfan", "email": "orfan@test.ro", "password": "parolabuna1", **AGREE})
+    s = next(x for x in SPECIALISTS if x.demo and store.next_free(x))
+    nf = store.next_free(s)
+    r = c.post(f"/specialist/{s.id}/programare?zi={nf['i']}&ora={nf['h']}", data={"nume": "Ion", "plata": "card"})
+    bid = int(r.location.rsplit("/", 1)[1])
+    c.post(f"/specialist/{s.id}/mesaj", data={"body": "Salut"})
+    cid = inbox.conversations(accounts.authenticate("orfan@test.ro", "parolabuna1"))[0]["id"]
+    BY_ID.pop(s.id); SPECIALISTS.remove(s)
+    try:
+        for url in ["/programari", f"/confirmare/{bid}", f"/plata/{bid}", "/inbox", f"/inbox/{cid}", "/progres", "/notificari"]:
+            r = c.get(url)
+            assert r.status_code < 500, (url, r.status_code)
+        assert "Specialist indisponibil" in c.get("/programari").get_data(as_text=True)
+    finally:
+        BY_ID[s.id] = s; SPECIALISTS.append(s)
+
+
+def test_login_limit_per_visitor_on_vercel(monkeypatch):
+    """Pe Vercel limita de login e pe vizitator (X-Real-IP), nu comună pentru toți cei din spatele proxy-ului."""
+    monkeypatch.setenv("VERCEL", "1")
+    app_module.LOGIN_LIMIT.state.clear()
+    c = app.test_client()
+    for _ in range(12):
+        c.post("/login", data={"email": "nimeni@test.ro", "password": "gresit"}, headers={"X-Real-IP": "1.1.1.1"})
+    blocked = c.post("/login", data={"email": "nimeni@test.ro", "password": "gresit"}, headers={"X-Real-IP": "1.1.1.1"})
+    other = c.post("/login", data={"email": "atlet@gim.ro", "password": accounts.demo_password()}, headers={"X-Real-IP": "2.2.2.2"})
+    assert "Prea multe" in blocked.get_data(as_text=True) and other.status_code == 302
+    app_module.LOGIN_LIMIT.state.clear()

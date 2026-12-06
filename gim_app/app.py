@@ -7,11 +7,13 @@ Mesajul nu conține parole sau chei: doar numele variabilelor și primul rând a
 import os
 import traceback
 
+from flask import Flask
+
 try:
-    from gim_web import app
+    import gim_web
+    app: Flask = gim_web.app
 except Exception as error:                                  # noqa: BLE001 — orice eroare de pornire trebuie arătată
     traceback.print_exc()                                    # detaliile complete rămân în Vercel → Logs
-    from flask import Flask
     from markupsafe import escape
 
     import re

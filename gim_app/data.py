@@ -188,11 +188,12 @@ class Specialist:
     address: str = ""                # adresa sălii, cabinetului sau a locului în aer liber
     demo: bool = True                # False = specialist înregistrat prin formular
     owner: str | None = None
+    hours: dict = field(default_factory=dict)   # programul pe zile: ziua → (ora de început, ora de final)
 
     @property
     def times(self) -> list:
         """Intervalele în care lucrează, deduse din programul real (nu declarate separat)."""
-        hours = set(range(self.start, self.end))
+        hours = set().union(*(range(a, b) for a, b in self.hours.values())) if self.hours else set(range(self.start, self.end))
         out = [k for k, hs in TIME_HOURS.items() if hours & hs and any(d in self.days for d in range(1, 6))]
         if 0 in self.days or 6 in self.days:
             out.append("weekend")
@@ -340,6 +341,14 @@ def place_label(s: "Specialist", key: str) -> str:
     return f"{label} · {s.address}" if s.address else label
 
 
+def spec_or_missing(sid: int) -> "Specialist":
+    """Specialistul, sau un înlocuitor dacă profilul nu mai există (bot oprit, cont șters):
+    programările și mesajele vechi rămân vizibile, fără erori."""
+    return BY_ID.get(sid) or Specialist(
+        id=sid, sec="tr", dom="", role="Profil indisponibil", needs=[], name="Specialist indisponibil", city="", price=0,
+        rate=0.0, revs=0, years=0, ver=False, start=9, end=17, days=[], demo=False)
+
+
 def remove_registered(sid: int) -> None:
     """Scoate din memorie un specialist al cărui cont a fost șters."""
     s = BY_ID.pop(sid, None)
@@ -358,7 +367,8 @@ def upsert_registered(row: dict) -> "Specialist":
         start=min((sch["days"][str(d)]["s"] for d in on), default=9),
         end=max((sch["days"][str(d)]["e"] for d in on), default=17), days=on or [1, 2, 3, 4, 5],
         levels=row["levels"], ages=row["ages"], style=row["style"], places=row["places"],
-        formats=row["formats"], about=row["about"], address=row.get("address", ""), demo=False, owner=row["owner"])
+        formats=row["formats"], about=row["about"], address=row.get("address", ""), demo=False, owner=row["owner"],
+        hours={d: (sch["days"][str(d)]["s"], sch["days"][str(d)]["e"]) for d in on})
     if sid in BY_ID:
         SPECIALISTS[SPECIALISTS.index(BY_ID[sid])] = s
     else:
