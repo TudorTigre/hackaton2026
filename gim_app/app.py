@@ -9,9 +9,13 @@ import traceback
 
 from flask import Flask
 
+# Vercel recunoaște punctul de intrare după rândul exact „app = Flask(__name__)” la nivelul fișierului.
+# Obiectul ăsta e înlocuit imediat de aplicația reală; rămâne doar dacă aplicația nu poate porni.
+app = Flask(__name__)
+
 try:
     import gim_web
-    app: Flask = gim_web.app
+    app = gim_web.app
 except Exception as error:                                  # noqa: BLE001 — orice eroare de pornire trebuie arătată
     traceback.print_exc()                                    # detaliile complete rămân în Vercel → Logs
     from markupsafe import escape
@@ -43,7 +47,6 @@ except Exception as error:                                  # noqa: BLE001 — o
 <li>Supabase: proiectul nu trebuie să fie pe pauză, iar parola din <code>DATABASE_URL</code> trebuie să fie cea actuală.</li>
 <li>După orice schimbare: Vercel → <b>Deployments → … → Redeploy</b>.</li>
 </ol></body></html>"""
-    app = Flask(__name__)
 
     @app.route("/", defaults={"path": ""})
     @app.route("/<path:path>")
