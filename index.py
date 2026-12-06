@@ -9,6 +9,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "gim
 
 from flask import Flask  # noqa: E402
 
-import app as _gim_entry  # noqa: E402  (gim_app/app.py: aplicația, sau pagina cu motivul dacă nu poate porni)
+app = Flask(__name__)     # Vercel caută rândul ăsta; e înlocuit imediat de aplicația din gim_app/app.py
 
-app: Flask = _gim_entry.app
+import app as _gim_entry  # noqa: E402  (aplicația, sau pagina cu motivul dacă nu poate porni)
+
+app = _gim_entry.app
